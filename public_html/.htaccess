@@ -10,6 +10,13 @@ RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
 
+# Always https: quote forms carry names, emails and phone numbers. Behind Cloudflare the visitor's own connection is checked
+# (X-Forwarded-Proto), so this never loops. Local test servers (localhost) are left alone.
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https [NC]
+RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
 # The test site is kept out of search engines; the live site gets the real robots.txt
 RewriteCond %{HTTP_HOST} ^test\. [NC]
 RewriteRule ^robots\.txt$ robots-test.txt [L]
@@ -55,6 +62,19 @@ RewriteRule ^api/([A-Za-z-]+)/?$ api.php?route=$1 [QSA,L]
   </FilesMatch>
 </IfModule>
 
+# Browser security settings. The pages (and other static files) get all of them; replies from api.php only get "nosniff",
+# because the private Bookings and trips page sends its own, stricter set.
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  <FilesMatch "\.(html?|txt|xml|svg)$">
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+    Header set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+  </FilesMatch>
+  Header set Strict-Transport-Security "max-age=31536000" env=HTTPS
+</IfModule>
+
 # Keep the test site out of search results
 <IfModule mod_setenvif.c>
   SetEnvIfNoCase Host ^test\. FFC_TEST
@@ -69,6 +89,10 @@ RewriteRule ^api/([A-Za-z-]+)/?$ api.php?route=$1 [QSA,L]
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
+  # The site script and stylesheet are addressed with a content fingerprint (?v=...), so they can be kept for a year
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
   ExpiresByType image/png "access plus 1 month"
   ExpiresByType image/jpeg "access plus 1 month"
   ExpiresByType image/webp "access plus 1 month"
