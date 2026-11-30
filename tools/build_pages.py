@@ -150,6 +150,45 @@ def air_home_stub(with_rows=True):
     rows = "".join(re.findall(r'<button class="fs-r".*?</button>', src, re.S)) if with_rows else ""
     return '<section class="pg" id="p-home" hidden data-stub><div class="w">%s</div><div id="fares" hidden>%s</div></section>' % (bk, rows)
 
+def routes_static():
+    """The Routes page's route list as plain HTML: the same cards the page script shows for London when no live routes or location are available
+    (sample() and card() in app.js, written out here), so the list exists before any script runs. The script replaces it as soon as it has live routes."""
+    ap = dict(re.findall(r'(\w{3}):"([^"]+)"', re.search(r"const AP=\{(.*?)\};", app, re.S).group(1)))
+    al = dict(re.findall(r'(\w{2}):"([^"]+)"', re.search(r"const AL=\{(.*?)\};", app, re.S).group(1)))
+    pic = dict(re.findall(r'(\w{3}):"([^"]+)"', re.search(r"const PIC=\{(.*?)\};", app, re.S).group(1)))
+    airc = dict(re.findall(r'"([^"]+)":"(\w{2})"', re.search(r"const AIRC=\{(.*?)\};", app, re.S).group(1)))
+    first = set(re.findall(r'"(\w\w)"', re.search(r"const FIRSTAL=new Set\(\[(.*?)\]\)", app, re.S).group(1)))
+    lmax = int(re.search(r"const LMAX=(\d+)", app).group(1))
+    rt = {}
+    for x in re.search(r'const RT=\{\};"(.*?)"\.split', app, re.S).group(1).split(";"):
+        q, a = x.split(":"); o, d = q.split("-"); a = a.split(",")
+        rt.setdefault(o, {})[d] = a; rt.setdefault(d, {})[o] = a
+    o, ocity = "LHR", "London"
+    def logo(n):
+        return '<img class="alg" src="https://pics.avs.io/200/60/%s.png" alt="%s" title="%s" data-c="%s" loading="lazy" onerror="lgE(this)">' % (airc[n], E(n), E(n), airc[n]) if n in airc else '<span class="alt">%s</span>' % E(n)
+    def logos(names):
+        if len(names) <= lmax:
+            return "".join(logo(n) for n in names)
+        rest = names[lmax:]
+        return "".join(logo(n) for n in names[:lmax]) + '<span class="lx" hidden>%s</span><button type="button" class="mo" aria-expanded="false" data-n="%d">+%d More</button>' % ("".join(logo(n) for n in rest), len(rest), len(rest))
+    cards = []
+    for k, city in ap.items():
+        if k == o: continue
+        a = rt.get(o, {}).get(k)
+        c = [x for x in (a or ["EK", "QR", "SQ"]) if x in al]
+        if not c: continue
+        f = [al[x] for x in c if x in first]
+        stops = 0 if a else 1
+        cabins = ([("First", f)] if f else []) + [("Business", [al[x] for x in c])]
+        img = ('<img src="https://images.unsplash.com/photo-%s?auto=format&fit=crop&w=700&q=70" width="700" height="450" decoding="async" alt="%s city view" loading="lazy" onerror="this.remove()">' % (pic[k], E(city))) if k in pic else ""
+        sx = '<span class="sx dr">Direct</span>' if not stops else '<button type="button" class="mo stb" aria-expanded="false">Show Stops</button><span class="sx" hidden>1 stop</span>'
+        cards.append('<article class="lr"><div class="im" data-c="%s" data-i="%s">%s<div class="tags">%s</div></div><div class="rb"><div><h3>%s to %s</h3><p>%s to %s</p><p class="sp">%s</p></div><div class="rcab">%s</div><button class="btn sm go" type="button" data-from="%s (%s)" data-to="%s (%s)" data-cab="%s" data-stops="%d" data-via="">Request This Route</button></div></article>' % (
+            E(city), k, img, "".join("<span>%s</span>" % n for n, _ in cabins), o, k, E(ocity), E(city), sx,
+            "".join('<div><b>%s</b><span class="lgs">%s</span></div>' % (n, logos(names)) for n, names in cabins),
+            E(ocity), o, E(city), k, "First class" if f else "Business class", stops))
+    status = "%d route%s from %s (%s) &middot; sample data &middot; location not detected." % (len(cards), "" if len(cards) == 1 else "s", ocity, o)
+    return status, "".join(cards)
+
 def air_preload(slug):
     """A <link rel=preload> for the airline page's hero photo, with the same sources and sizes the page script gives the picture."""
     x = AIRX.get(slug, {})
@@ -264,6 +303,10 @@ def make(k):
     t, d = P[k]
     u = SITE + PATHS[k]
     s = page(t, d, u, [(CRUMB[k], u)], k, k in NOINDEX)
+    if k == "listings":
+        status, cards = routes_static()
+        s = sub1(r'<p class="loc" id="ls" aria-live="polite"></p>', '<p class="loc" id="ls" aria-live="polite">%s</p>' % status, s)
+        s = sub1(r'<div class="lg" id="lg"></div>', '<div class="lg" id="lg" data-static>%s</div>' % cards, s)
     if k == "services":
         s = s.replace('<link rel="stylesheet" href="/assets/site.min.css', faq_jsonld() + '<link rel="stylesheet" href="/assets/site.min.css', 1)
     return finish(s, k)

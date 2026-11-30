@@ -424,8 +424,9 @@ function renderL(){
  chipsFor();stopsFor();
  const l=LR.filter(x=>lvOK(x)&&stOK(x));
  $("ls").textContent=`${l.length} route${l.length==1?"":"s"} from ${LO.city} (${LO.code})`+(PEND?` · checking ${PEND} more`:"")+(LIVE?"":" · sample data"+(ERRM?" ("+ERRM+")":""))+(LG?"":" · location not detected")+".";
- $("lg").innerHTML=(LD?banner(l):"")+(l.length?l.map(card).join("")+(PEND&&!BOTM?skel(2):"")+(LRTW&&!LD&&!PEND?rtwCard():""):`<p class="note">${BOTM?esc(BOTM):PEND?"Checking live availability with the airlines. Results appear as they come in.":(LIVE&&!LR.length)?"No first or business class routes found from this airport yet.":"No routes match this filter."}</p>${PEND&&!BOTM?skel(3):""}`);paint();fillPhotos()}
-async function loadL(d){const my=++seq;PEND=0;LRTW=false;ERRM="";BOTM="";LD=d||"";LR=[];LS="all";chipsFor();stopsFor();$("ls").textContent="Checking live availability with the airlines...";$("lg").innerHTML=(LD?banner([]):"")+skel(3);if(LD){paint();fillPhotos()}
+ $("lg").removeAttribute("data-static");$("lg").innerHTML=(LD?banner(l):"")+(l.length?l.map(card).join("")+(PEND&&!BOTM?skel(2):"")+(LRTW&&!LD&&!PEND?rtwCard():""):`<p class="note">${BOTM?esc(BOTM):PEND?"Checking live availability with the airlines. Results appear as they come in.":(LIVE&&!LR.length)?"No first or business class routes found from this airport yet.":"No routes match this filter."}</p>${PEND&&!BOTM?skel(3):""}`);paint();fillPhotos()}
+async function loadL(d){const my=++seq;PEND=0;LRTW=false;ERRM="";BOTM="";LD=d||"";LR=[];LS="all";chipsFor();stopsFor();$("ls").textContent="Checking live availability with the airlines...";if(!$("lg").hasAttribute("data-static")||LD)$("lg").innerHTML=(LD?banner([]):"")+skel(3);   // the list the page came with stays until the first results arrive
+ if(LD){paint();fillPhotos()}
  const up=x=>{if(my!=seq)return;LR=x.list;LIVE=x.live;PEND=x.pending||0;LRTW=!!x.rtw;ERRM=x.bot?"":x.error||"";BOTM=x.bot?x.error:"";renderL()};
  up(await getRoutes(LO.code,d,up,()=>my==seq))}
 async function initL(force){if(LI&&!force)return;LI=true;$("ls").textContent="Detecting your location...";const g=await(force?geoOrigin():geoOnce());LG=!!g;LO=g||{code:"LHR",city:"London"};N[LO.code]=LO.city;$("la").value=LO.city+" ("+LO.code+")";$("lb").value="";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));loadL()}
