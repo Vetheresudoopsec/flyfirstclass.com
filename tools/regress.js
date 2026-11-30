@@ -112,6 +112,35 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     out.flows["home widgets"] = info;
     await ctx.close();
   }
+  // 4b. Listings: the airport search boxes suggest places, and a filter chip changes the rows
+  {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + "/routes/", { waitUntil: "load" });
+    await p.waitForTimeout(2500);
+    const info = {};
+    const la = await p.$("#la");
+    if (la) { await la.click(); await la.type("Lond", { delay: 40 }); await p.waitForTimeout(700); info.suggestionsFrom = await p.evaluate(() => [...document.querySelectorAll(".dl:not([hidden]) li")].slice(0, 3).map(l => l.textContent.trim())); }
+    const lb = await p.$("#lb");
+    if (lb) { await lb.click(); await lb.type("Sing", { delay: 40 }); await p.waitForTimeout(700); info.suggestionsTo = await p.evaluate(() => [...document.querySelectorAll(".dl:not([hidden]) li")].slice(0, 3).map(l => l.textContent.trim())); }
+    info.rows = await p.evaluate(() => document.querySelectorAll("#lg .lr").length);
+    const chip = await p.$("#ch button:nth-child(2)");
+    if (chip) { await chip.click(); await p.waitForTimeout(500); info.rowsAfterChip = await p.evaluate(() => [...document.querySelectorAll("#lg .lr")].filter(r => r.offsetParent).length); }
+    info.errors = [...new Set(errs)];
+    out.flows["listings search"] = info;
+    await ctx.close();
+  }
+  // 4c. Manage Booking: the lookup form shows, a reference ID is checked, no script errors
+  {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + "/manage-booking/", { waitUntil: "load" });
+    await p.waitForTimeout(1500);
+    const info = await p.evaluate(() => ({ fields: [...document.querySelectorAll("#p-manage input")].filter(i => i.offsetParent).map(i => i.id || i.name).slice(0, 6), buttons: [...document.querySelectorAll("#p-manage button")].filter(b => b.offsetParent).map(b => b.textContent.trim()).slice(0, 6) }));
+    const ref = await p.$("#p-manage input[type=text],#p-manage input:not([type])");
+    if (ref) { await ref.fill("ABC123"); await p.keyboard.press("Enter"); await p.waitForTimeout(1200); info.afterLookup = await p.evaluate(() => (document.querySelector("#p-manage [role=alert],#p-manage .err,#p-manage .mg-e") || {}).textContent || ""); }
+    info.errors = [...new Set(errs)];
+    out.flows["manage lookup"] = info;
+    await ctx.close();
+  }
   // 5. contact form: fill and send, expect the thank-you page
   {
     const { ctx, p, errs } = await fresh();

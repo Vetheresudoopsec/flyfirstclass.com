@@ -155,6 +155,7 @@ function csel(sel){
  b.onkeydown=e=>{const n=sel.options.length;if(e.key=="ArrowDown"||e.key=="ArrowUp"){e.preventDefault();if(ul.hidden)open(true);else{cur=(cur+(e.key=="ArrowDown"?1:-1)+n)%n;draw()}}else if((e.key=="Enter"||e.key==" ")&&!ul.hidden){e.preventDefault();pick(cur)}else if(e.key=="Escape")open(false)};
  ul.onmousedown=e=>{const li=e.target.closest("li");if(li){e.preventDefault();pick(+li.dataset.i)}};
  label()}
+// ---- Airport fields and multi-city rows (shared by the booking block, Listings and the request editor) ----
 function ac(inp){
  const w=document.createElement("div"),ul=document.createElement("ul");w.className="dd";ul.className="dl ac";ul.setAttribute("role","listbox");ul.hidden=true;
  inp.parentNode.insertBefore(w,inp);w.append(inp,ul);inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-expanded","false");
@@ -180,14 +181,17 @@ function DL(host,add,cnt,cls){const rows=()=>[...host.querySelectorAll(".mcx1")]
  add.onclick=()=>{if(rows().length<4)put("").focus()};
  host.addEventListener("click",e=>{const b=e.target.closest(".mcr");if(b){b.closest(".mcx1").remove();upd()}});
  return{put,rows,upd,n:()=>rows().length,get:()=>rows().map(r=>r.querySelector("input")).filter(i=>i.value.trim()),clear:()=>{rows().forEach(r=>r.remove());upd()}}}
-["ty","cb"].forEach(i=>csel($(i)));$("cb").value="Business class";   // the booking block opens on Business class
-["fa","fb","la","lb"].forEach(i=>ac($(i)));
-const MC=DL($("mcl"),$("mca"),$("mcn"));
+// ---- Dropdown wiring ----
+if(document.getElementById("bf")){["ty","cb"].forEach(i=>csel($(i)));$("cb").value="Business class"}   // the booking block opens on Business class
+["fa","fb","la","lb"].forEach(i=>{if(document.getElementById(i))ac($(i))});   // airport boxes: the booking block and the Listings search
+const MC=document.getElementById("mcl")?DL($("mcl"),$("mca"),$("mcn")):null;   // the booking block (home and airline pages)
 // ---- Date calendar (departure and return, with flexible windows) ----
 const DT={dep:"",dep2:"",ret:"",ret2:""};let CP=0,CK=null,CMo=new Date();CMo.setDate(1);
+// ---- Date helpers ----
 const pad=n=>String(n).padStart(2,"0"),isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),TODAY=isoD(new Date());
 const dfm=(d,y)=>new Date(d+"T00:00").toLocaleDateString("en-GB",y?{day:"numeric",month:"short",year:"numeric"}:{day:"numeric",month:"short"});
 const drl=(a,b,y)=>b&&b!=a?dfm(a,y)+" to "+dfm(b,y):dfm(a,y);
+// ---- Date calendar: drawing and wiring ----
 function sync(){if(window.gcClear)gcClear();if(DT.dep&&DT.ret&&DT.ret<=(DT.dep2||DT.dep)){DT.ret="";DT.ret2=""}   // a return can never be on or before the departure
  const one=$("ty").value=="One way",rt=$("ty").value=="Round-trip",f=$("fx").checked;if(!rt||(DT.dep&&DT.ret))$("de").hidden=true;
  $("ddl").textContent=f?"Departure window":"Departing on";$("rdl").textContent=f?"Return window":"Returning on";
@@ -244,10 +248,11 @@ $("ddb").closest(".c").onclick=()=>openCal(0);$("rdb").closest(".c").onclick=()=
 $("fx").addEventListener("change",()=>{if($("fx").checked){Object.assign(DT,{dep:"",dep2:"",ret:"",ret2:""});sync();openCal(0)}else{DT.dep2="";DT.ret2="";sync();if(!$("cal").hidden)drawCal()}});
 document.addEventListener("click",e=>{if($("cal").hidden)return;if(!e.composedPath().includes($("dr")))closeCal()});
 document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("cal").hidden){closeCal();$("ddb").focus()}});
-// ---- Passengers panel (adults and children): + / - buttons, or type the number ----
+// ---- Passenger count helpers ----
 const PXMAX=9,PX={a:1,k:0};
 const paxText=(a,k)=>a+(a==1?" adult":" adults")+(k?", "+k+(k==1?" child":" children"):"");
 const PXBIG="Up to 9 travellers per booking. For a larger group, mention it in your message and your advisor will arrange it.";
+// ---- Passengers panel (adults and children): + / - buttons, or type the number ----
 function pxNote(t){$("pxn").textContent=t||""}
 function pxDraw(typing){
  if(typing!="a")$("pxa").value=PX.a;if(typing!="k")$("pxk").value=PX.k;
@@ -468,7 +473,7 @@ $("lg").onclick=e=>{if(e.target.closest("button[data-rtw]")){goRTW();return}cons
 // ---- Phone: validation and ITU country selector ----
 const LP=window.libphonenumber||null,FB={US:1,CA:1,GB:44,AU:61,NZ:64,SG:65,HK:852,AE:971,JP:81,FR:33,DE:49,IN:91,CN:86,CH:41,IT:39,ES:34,QA:974,SA:966,ZA:27,BR:55,MX:52};
 const cc=c=>LP?LP.getCountryCallingCode(c):FB[c],ISO=LP?LP.getCountries():Object.keys(FB),RN=new Intl.DisplayNames(["en"],{type:"region"}),CN=c=>{try{return RN.of(c)}catch(e){return c}};
-const cs=$("cs");cs.innerHTML=ISO.map(c=>[c,CN(c)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>`<option value="${c}">${esc(n)} (+${cc(c)})</option>`).join("");
+const cs=document.getElementById("cs")||document.createElement("select");cs.innerHTML=ISO.map(c=>[c,CN(c)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>`<option value="${c}">${esc(n)} (+${cc(c)})</option>`).join("");
 const lr=((navigator.language||"").split("-")[1]||"").toUpperCase();cs.value=ISO.includes(lr)?lr:"US";
 const CCM={},PREF={1:"US",7:"RU",212:"MA",358:"FI",590:"GP",599:"CW"};ISO.forEach(c=>{const k=cc(c);CCM[k]=CCM[k]||c});
 const intl=v=>/^(\+|00)/.test(v)?v.replace(/^00/,"+"):v;
@@ -498,7 +503,7 @@ function pf(it){const el=$("p"),raw=el.value;if(/^(\+|00)/.test(raw.trim()))retu
  d=d.slice(0,17);left=Math.min(left,d.length);
  const out=fmt(d);let np=0,seen=0;if(left>0)for(;np<out.length&&seen<left;np++)if(/\d/.test(out[np]))seen++;
  el.value=out;try{el.setSelectionRange(np,np)}catch(e){}pd=d}
-$("p").oninput=e=>{pin();pf(e.inputType);if(!$("pe").hidden)vp()};$("p").onblur=()=>vp();cs.onchange=()=>{pf();vp()};
+if(document.getElementById("p")){$("p").oninput=e=>{pin();pf(e.inputType);if(!$("pe").hidden)vp()};$("p").onblur=()=>vp();cs.onchange=()=>{pf();vp()};}
 // ---- Contact submit ----
 // The contact page is the one place that may check as soon as the visitor starts using the form, so the pass is ready by the time Send is pressed.
 $("cf").addEventListener("focusin",()=>{gToken(1).catch(()=>{})},{once:true});

@@ -109,6 +109,36 @@ const stFD=d=>d.stops===undefined||d.stops===""?null:stX(+d.stops,(d.via||"").sp
 // Stops stay hidden until the visitor asks for them; a direct route has nothing to hide, so it just says "Direct".
 const stx=x=>!x.stops?`<span class="sx dr">Direct</span>`:`<button type="button" class="mo stb" aria-expanded="false">Show Stops</button><span class="sx" hidden>${stp(x)}</span>`;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".stb");if(!b)return;const x=b.parentNode.querySelector(".sx"),o=x.hidden;x.hidden=!o;b.setAttribute("aria-expanded",String(o));b.textContent=o?"Hide Stops":"Show Stops"});
+// ---- Airport fields and multi-city rows (shared by the booking block, Listings and the request editor) ----
+function ac(inp){
+ const w=document.createElement("div"),ul=document.createElement("ul");w.className="dd";ul.className="dl ac";ul.setAttribute("role","listbox");ul.hidden=true;
+ inp.parentNode.insertBefore(w,inp);w.append(inp,ul);inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-expanded","false");
+ let items=[],cur=-1,tm,sq=0;
+ const draw=()=>{ul.innerHTML=items.map((x,i)=>`<li role="option" data-i="${i}" class="${i==cur?"on":""}"><i class="nm">${esc(x.name)}</i><span>${esc(x.iata)}</span></li>`).join("");ul.hidden=!items.length;inp.setAttribute("aria-expanded",!!items.length);if(items.length)ul.querySelectorAll(".nm").forEach(n=>n.classList.toggle("cut",n.scrollWidth>n.clientWidth+1))};
+ const pick=i=>{const x=items[i];if(!x)return;N[x.iata]=x.name;inp.value=x.name+" ("+x.iata+")";items=[];draw();inp.dispatchEvent(new Event("change",{bubbles:true}))};
+ const local=q=>{q=q.toLowerCase();return Object.keys(N).filter(k=>k.toLowerCase()==q||N[k].toLowerCase().startsWith(q)).slice(0,8).map(k=>({iata:k,name:N[k]}))};
+ w.close=()=>{items=[];draw()};
+ inp.addEventListener("input",()=>{const q=inp.value.trim();clearTimeout(tm);cur=-1;if(q.length<2||/\(/.test(q)){items=[];draw();return}
+  items=local(q);draw();const my=++sq;
+  tm=setTimeout(async()=>{try{const r=await fetch("/api/places?q="+encodeURIComponent(q));if(!r.ok||my!=sq)return;const j=await r.json();if(my!=sq)return;const seen=new Set(items.map(x=>x.iata));j.forEach(x=>{N[x.iata]=x.name;if(!seen.has(x.iata))items.push(x)});items=items.slice(0,8);draw()}catch(e){}},200)});
+ inp.addEventListener("keydown",e=>{if(ul.hidden)return;if(e.key=="ArrowDown"||e.key=="ArrowUp"){e.preventDefault();cur=(cur+(e.key=="ArrowDown"?1:-1)+items.length)%items.length;draw()}else if(e.key=="Enter"&&cur>=0){e.preventDefault();pick(cur)}else if(e.key=="Escape")w.close()});
+ ul.addEventListener("mousedown",e=>{const li=e.target.closest("li");if(li){e.preventDefault();pick(+li.dataset.i)}});
+ inp.addEventListener("blur",()=>setTimeout(()=>{w.close();const v=inp.value.trim();if(!v)return;const c=okPlace(v);inp.value=c?N[c]+" ("+c+")":""},150))}
+// A place box only keeps a choice: "Name (CODE)", a known 3-letter code or an exact name. Anything else typed and left is cleared.
+function okPlace(v){v=(v||"").trim();let m=v.match(/^(.*\S)\s*\(([A-Za-z]{3})\)$/);if(m){const c=m[2].toUpperCase();if(!N[c])N[c]=m[1];return c}
+ if(/^[A-Za-z]{3}$/.test(v)&&N[v.toUpperCase()])return v.toUpperCase();const l=v.toLowerCase();return v?Object.keys(N).find(k=>N[k].toLowerCase()==l)||"":""}
+// Extra destination boxes (Destination 2 to 5): used by the booking form and by the request editor.
+let DXU=0;
+function DL(host,add,cnt,cls){const rows=()=>[...host.querySelectorAll(".mcx1")];
+ const upd=()=>{rows().forEach((r,i)=>{r.querySelector("label").textContent="Destination "+(i+2);r.querySelector(".mcr").setAttribute("aria-label","Remove destination "+(i+2))});add.hidden=rows().length>=4;cnt.textContent=(rows().length+1)+" of 5 destinations"};
+ const put=v=>{const id="dx"+(++DXU),d=document.createElement("div");d.className="mcx1 "+(cls||"c mc1");d.innerHTML=`<label for="${id}"></label><input id="${id}" placeholder="City or airport" autocomplete="off"><button type="button" class="btn sm o mcr">Remove</button>`;host.append(d);const i=d.querySelector("input");ac(i);if(v)i.value=v;upd();return i};
+ add.onclick=()=>{if(rows().length<4)put("").focus()};
+ host.addEventListener("click",e=>{const b=e.target.closest(".mcr");if(b){b.closest(".mcx1").remove();upd()}});
+ return{put,rows,upd,n:()=>rows().length,get:()=>rows().map(r=>r.querySelector("input")).filter(i=>i.value.trim()),clear:()=>{rows().forEach(r=>r.remove());upd()}}}
+// ---- Dropdown wiring ----
+if(document.getElementById("bf")){["ty","cb"].forEach(i=>csel($(i)));$("cb").value="Business class"}   // the booking block opens on Business class
+["fa","fb","la","lb"].forEach(i=>{if(document.getElementById(i))ac($(i))});   // airport boxes: the booking block and the Listings search
+const MC=document.getElementById("mcl")?DL($("mcl"),$("mca"),$("mcn")):null;   // the booking block (home and airline pages)
 // ---- Listings (routes near the visitor) ----
 let LO=null,LR=[],LV="all",LS="all",LIVE=false,LG=false,LI=false,seq=0,PEND=0,LRTW=false,ERRM="",BOTM="",LD="";
 const ctry=n=>/^(United States|United Kingdom|United Arab Emirates|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Dominican Republic|Czech Republic|Cayman Islands|Marshall Islands|Comoros|Central African Republic)$/.test(n||"")?"the "+n:(n||"");   // "the United States", "the Netherlands"
