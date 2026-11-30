@@ -267,7 +267,7 @@ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&"cxav".includ
 // ---- Accepted cards (logos shown greyed out; the name shows if a logo cannot load) ----
 const PAY=[["Visa","visa"],["Mastercard","mastercard"],["American Express","amex"],["Discover","discover"],["JCB","jcb"]];
 function payE(i){i.replaceWith(Object.assign(document.createElement("span"),{textContent:i.alt}))}
-{const h=PAY.map(([n,f])=>`<img src="https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat/${f}.svg" alt="${n}" title="${n}" loading="lazy" onerror="payE(this)">`).join("");["pay1","pay3","pay4","pay5"].forEach(i=>{const e=document.getElementById(i);if(e)e.innerHTML=h})}
+{const h=PAY.map(([n,f])=>`<img src="https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat/${f}.svg" width="780" height="500" decoding="async" alt="${n}" title="${n}" loading="lazy" onerror="payE(this)">`).join("");["pay1","pay3","pay4","pay5"].forEach(i=>{const e=document.getElementById(i);if(e)e.innerHTML=h})}
 // ---- Listings menu (full-width panel under the header) ----
 (()=>{const mn=$("mn"),link=mn.querySelector("a[data-n]");let t=null,mute=0;
  const wide=()=>matchMedia("(min-width:901px)").matches,hov=()=>matchMedia("(hover:hover)").matches&&wide();

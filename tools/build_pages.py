@@ -147,8 +147,20 @@ def air_home_stub(with_rows=True):
     rows = "".join(re.findall(r'<button class="fs-r".*?</button>', src, re.S)) if with_rows else ""
     return '<section class="pg" id="p-home" hidden data-stub><div class="w">%s</div><div id="fares" hidden>%s</div></section>' % (bk, rows)
 
-def finish(s, kind):
+def air_preload(slug):
+    """A <link rel=preload> for the airline page's hero photo, with the same sources and sizes the page script gives the picture."""
+    x = AIRX.get(slug, {})
+    if not x.get("i"):
+        return ""
+    u = lambda w: "https://images.unsplash.com/photo-%s?auto=format&fit=crop&w=%d&q=75" % (x["i"][0], w)
+    return '<link rel="preload" as="image" href="%s" imagesrcset="%s" imagesizes="100vw" fetchpriority="high">\n' % (
+        E(u(1800)), E(", ".join("%s %dw" % (u(w), w) for w in (900, 1400, 2000))))
+
+def finish(s, kind, slug=None):
     """The generated page for page type `kind`: its own script bundle (and, once a type lists one, only its own sections)."""
+    s = re.sub(r'<link rel="preload" as="image"[^>]*data-home>\n', "", s)   # Home's hero preload only
+    if slug:
+        s = s.replace('<link rel="icon" href="/favicon.ico"', air_preload(slug) + '<link rel="icon" href="/favicon.ico"', 1)
     s = sub1(r"/assets/app\.js\?v=\w+", write_bundle(kind), s)
     if TYPES.get(kind, (0, 0, None))[2] is not None:
         s = strip_pages(s, kind, TYPES[kind][2])
@@ -195,7 +207,7 @@ def make_air(a):
     d = "Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience. Request a free quote." % n
     u = "%s/airlines/%s/" % (SITE, slug)
     s = page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
-    return finish(sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s), "airline")
+    return finish(sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s), "airline", slug)
 
 for k in PATHS:
     if k == "home":
