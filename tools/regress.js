@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Behaviour check for the site's scripts. Serves public_html with a tiny static server, stubs /api/*, drives the pages in
+// Chromium and prints a JSON snapshot. Run it before and after changing scripts and compare:
+//   node tools/regress.js > /tmp/before.json ; (change things) ; node tools/regress.js > /tmp/after.json ; diff /tmp/before.json /tmp/after.json
+// (needs the "playwright" package, which the cloud sessions have; run from the repo root)
+const { chromium } = require("playwright");
+const http = require("http"), fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..", "public_html");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".xml": "text/xml", ".txt": "text/plain" };
+const srv = http.createServer((q, r) => {
+  let u = decodeURIComponent(q.url.split("?")[0]);
+  let f = path.join(ROOT, u);
+  if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); }
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
+  if (!fs.existsSync(f)) { r.writeHead(404, { "Content-Type": "text/html" }); return r.end(fs.readFileSync(path.join(ROOT, "404.html"))); }
+  r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
+  r.end(fs.readFileSync(f));
+});
+const AIRLINES = fs.readdirSync(path.join(ROOT, "airlines"));
+const PAGES = ["/", "/about/", "/services/", "/routes/", "/contact/", "/manage-booking/", "/terms/", "/privacy-policy/", ...AIRLINES.map(a => "/airlines/" + a + "/")];
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+(async () => {
+  await new Promise(ok => srv.listen(0, ok));
+  const base = "http://localhost:" + srv.address().port;
+  const browser = await chromium.launch();
+  const out = { pages: {}, flows: {} };
+  async function fresh() {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on("pageerror", e => errs.push(e.message));
+    await p.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    await p.route("**/api/**", r => {
+      const u = r.request().url();
+      if (u.includes("/api/guard")) return json(r, { on: false });
+      if (u.includes("/api/send")) return json(r, { sent: true });
+      if (u.includes("/api/geo")) return json(r, { airport: "JFK", airportCity: "New York", city: "New York", countryCode: "US", country: "United States", code: "ny" });
+      return json(r, {}, 404);
+    });
+    return { ctx, p, errs };
+  }
+  // 1. every page: loads, no script errors, one visible h1, right title/canonical, fare cards on airline pages
+  for (const u of PAGES) {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + u, { waitUntil: "load" });
+    await p.waitForTimeout(1500);
+    out.pages[u] = await p.evaluate(() => ({
+      title: document.title,
+      canonical: document.querySelector("link[rel=canonical]")?.href,
+      visibleH1: [...document.querySelectorAll("h1")].filter(h => h.offsetParent).map(h => h.textContent.trim()),
+      visibleSections: [...document.querySelectorAll(".pg")].filter(s => !s.hidden).map(s => s.id),
+      fareCards: document.querySelectorAll(".ap-fc").length,
+      fareRowsInPage: document.querySelectorAll("#fares .fs-r").length,
+      customDropdowns: document.querySelectorAll(".dd").length,
+      nav: [...document.querySelectorAll("nav a[data-n]")].map(a => a.dataset.n).join(","),
+      cookieBannerShown: document.getElementById("cnb") ? !document.getElementById("cnb").hidden : null,
+    }));
+    out.pages[u].errors = [...new Set(errs)];
+    await ctx.close();
+  }
+  // 2. navigation: from each of several pages click every main nav link
+  for (const start of ["/", "/about/", "/airlines/emirates/", "/contact/"]) {
+    const r = {};
+    for (const n of ["home", "about", "services", "listings", "contact"]) {
+      const { ctx, p, errs } = await fresh();
+      await p.goto(base + start, { waitUntil: "load" });
+      await p.waitForTimeout(800);
+      const a = await p.$(`nav a[data-n="${n}"]`);
+      if (!a) { r[n] = "no link"; await ctx.close(); continue; }
+      await a.click();
+      await p.waitForTimeout(1200);
+      r[n] = await p.evaluate(() => ({ path: location.pathname, title: document.title, h1: [...document.querySelectorAll("h1")].filter(h => h.offsetParent).map(h => h.textContent.trim()) }));
+      r[n].errors = [...new Set(errs)];
+      await ctx.close();
+    }
+    out.flows["nav from " + start] = r;
+  }
+  // 3. quote box on airline pages
+  for (const a of ["qatar-airways", "air-france", "singapore-airlines"]) {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + "/airlines/" + a + "/", { waitUntil: "load" });
+    await p.waitForTimeout(1200);
+    const info = { opened: false };
+    const cta = await p.$(".ap-cta");
+    if (cta) {
+      await cta.click(); await p.waitForTimeout(600);
+      Object.assign(info, await p.evaluate(() => ({ opened: !document.getElementById("qm").hidden, fields: [...document.querySelectorAll("#qm input,#qm select")].map(i => i.id + "=" + i.value).join("|"), airlineNote: (document.getElementById("qm-s") || {}).textContent })));
+    }
+    const card = await p.$(".ap-fc");
+    if (card) { await p.keyboard.press("Escape"); await card.click(); await p.waitForTimeout(600); info.cardFields = await p.evaluate(() => [...document.querySelectorAll("#qm input,#qm select")].map(i => i.id + "=" + i.value).join("|")); }
+    info.errors = [...new Set(errs)];
+    out.flows["quote box " + a] = info;
+    await ctx.close();
+  }
+  // 4. home: booking block fields, calendar, travellers panel, hero carousel, newsletter, slide timers
+  {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + "/", { waitUntil: "load" });
+    await p.waitForTimeout(7500);
+    const info = await p.evaluate(() => ({
+      heroSlide: [...document.querySelectorAll(".sl")].findIndex(s => s.classList.contains("on")),
+      tabs: [...document.querySelectorAll("[role=tab],.bk-tab,.tab")].length,
+      featuredRows: document.querySelectorAll("#fares .fs-r").length,
+      topCarousel: document.getElementById("tcar") ? document.getElementById("tcar").children.length : null,
+    }));
+    for (const id of ["ddb", "rdb"]) { const el = await p.$("#" + id); if (el) { await el.click({ trial: false }).catch(() => {}); await p.waitForTimeout(300); } }
+    info.calendarOpen = await p.evaluate(() => { const c = document.getElementById("cal"); return c ? !c.hidden && c.offsetParent !== null : null; });
+    info.errors = [...new Set(errs)];
+    out.flows["home widgets"] = info;
+    await ctx.close();
+  }
+  // 5. contact form: fill and send, expect the thank-you page
+  {
+    const { ctx, p, errs } = await fresh();
+    await p.goto(base + "/contact/", { waitUntil: "load" });
+    await p.waitForTimeout(1200);
+    const cb = await p.$("#cnb:not([hidden]) button"); // dismiss cookie banner if shown
+    if (cb) { await (await p.$$("#cnb button"))[1]?.click().catch(() => {}); }
+    const fill = async (sel, v) => { const e = await p.$(sel); if (e) await e.fill(v); };
+    await fill("#cf [name=fn]", "Test"); await fill("#cf [name=ln]", "Person"); await fill("#cf [name=e]", "test@example.com");
+    await fill("#cf [name=ph]", "2125551234"); await fill("#cf [name=m]", "Hello");
+    await p.evaluate(() => document.querySelector("#cf button[type=submit],#cf .btn[type=submit]")?.click());
+    await p.waitForTimeout(2500);
+    out.flows["contact send"] = await p.evaluate(() => ({ path: location.pathname + location.hash, visible: [...document.querySelectorAll(".pg")].filter(s => !s.hidden).map(s => s.id) }));
+    out.flows["contact send"].errors = [...new Set(errs)];
+    await ctx.close();
+  }
+  console.log(JSON.stringify(out, null, 1));
+  await browser.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });

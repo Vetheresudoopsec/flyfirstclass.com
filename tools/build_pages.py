@@ -10,7 +10,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public_ht
 SITE = "https://flyfirstclass.com"
 PATHS = {"home": "/", "about": "/about/", "services": "/services/", "listings": "/routes/",
          "contact": "/contact/", "manage": "/manage-booking/", "terms": "/terms/", "privacy": "/privacy-policy/"}
-CRUMB = {"about": "About", "services": "Services", "listings": "Routes", "contact": "Contact", "manage": "Manage Booking",
+CRUMB = {"about": "About", "services": "Services", "listings": "Listings", "contact": "Contact", "manage": "Manage Booking",
          "terms": "Terms of Service", "privacy": "Privacy Policy"}
 NOINDEX = {"manage"}   # a tool page, not content: kept out of search results and out of sitemap.xml
 src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -19,6 +19,36 @@ P = {k: (t, d) for k, t, d in re.findall(r'(\w+):\["([^"]*)","([^"]*)"\]', pm)}
 E = lambda x: html.escape(x, quote=True)
 import json
 AIRS = json.loads(re.search(r"const AIRS=(\[\[.*?\]\]);", src, re.S).group(1))   # the partner airlines: name, address part, code, region
+
+def js_obj(text):
+    """Reads a plain JavaScript object/array literal from index.html (unquoted keys) as JSON."""
+    return json.loads(re.sub(r'(?<=[{,])([A-Za-z_]\w*):', r'"\1":', text))
+_i = src.index("const AIRX={")
+AIRX = js_obj(src[_i + len("const AIRX="):src.index("};", _i) + 1])
+_k = src.index("const FAQ=[")
+FAQ = json.loads(src[_k + len("const FAQ="):src.index("\n", _k)].rstrip().rstrip(";"))
+STEPS = [("Tell us your trip", "Share your route, dates and cabin through the form or by phone."),
+         ("Receive your fares", "Your advisor returns the best available options with the fare rules explained."),
+         ("Approve and ticket", "Choose your fare and we issue your tickets and confirm your seats."),
+         ("Fly with support", "Your advisor stays reachable for changes, delays and upgrades.")]
+
+def air_static(a):
+    """The airline page's text as plain HTML, so it exists before any script runs (the script replaces it with the full page)."""
+    n, slug = a[0], a[1]
+    x = AIRX.get(slug, {})
+    h = []
+    h.append('<div class="w"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/routes/">Listings</a> / <span>%s</span></nav>' % E(n))
+    h.append("<h1>%s</h1>" % E(x.get("h") or n + " in business and first class."))
+    h.append("<p>Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience.</p>" % E(n))
+    if x.get("h"):
+        h.append("<section><h2>%s</h2><p>%s</p><dl>%s</dl></section>" % (E(x["t"]), E(x["l"]),
+                 "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (E(r[0]), E(r[1])) for r in x["f"])))
+    h.append("<section><h2>From request to ticket in four steps</h2><ol>%s</ol></section>" %
+             "".join("<li><b>%s</b> %s</li>" % (E(t), E(d)) for t, d in STEPS))
+    h.append("<section><h2>Questions before you book</h2>%s</section>" % "".join("<div><b>%s</b><p>%s</p></div>" % (E(FAQ[i][0]), E(FAQ[i][1])) for i in (0, 2, 3)))
+    other = "".join('<li><a href="/airlines/%s/">%s</a></li>' % (y[1], E(y[0])) for y in AIRS if y[1] != slug)
+    h.append("<section><h2>Other partner airlines</h2><ul>%s</ul></section></div>" % other)
+    return "".join(h)
 
 def sub1(pat, rep, s):
     out, n = re.subn(pat, lambda m: rep, s, count=1)
@@ -55,10 +85,12 @@ def make(k):
 
 def make_air(a):
     n, slug = a[0], a[1]
-    t = "%s Business and First Class Fares | Fly First Class" % n
+    t = "%s Business & First Class Fares | Fly First Class" % n
+    if len(t) > 60: t = t.replace(" | Fly First Class", "")   # keep titles within about 60 characters so search results do not cut them off
     d = "Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience. Request a free quote." % n
     u = "%s/airlines/%s/" % (SITE, slug)
-    return page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
+    s = page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
+    return sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s)
 
 for k in PATHS:
     if k == "home":
@@ -72,7 +104,15 @@ for a in AIRS:
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(make_air(a))
 
-today = datetime.date.today().isoformat()
+# lastmod = the day the site's content last changed (last commit touching index.html), not the day of this build:
+# search engines stop trusting lastmod when every URL claims to have changed on every run.
+import subprocess
+try:
+    today = subprocess.check_output(["git", "log", "-1", "--format=%cs", "--", "public_html/index.html"],
+                                    cwd=os.path.join(ROOT, ".."), text=True).strip() or datetime.date.today().isoformat()
+except Exception:
+    today = datetime.date.today().isoformat()
+
 urls = "".join("<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, PATHS[k], today) for k in PATHS if k not in NOINDEX)
 urls += "".join("<url><loc>%s/airlines/%s/</loc><lastmod>%s</lastmod></url>\n" % (SITE, a[1], today) for a in AIRS)
 open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
