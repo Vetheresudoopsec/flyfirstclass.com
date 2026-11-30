@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the per-page files from public_html/index.html (the source of the whole site).
 
-Run this after every change to public_html/index.html:   python3 tools/build_pages.py
+Run this after every change to public_html/index.html or public_html/assets/*.js:   python3 tools/build_pages.py
 It writes about/, services/, routes/, contact/, terms/, privacy-policy/ and airlines/<name>/ (each an index.html with its own
 title, description, canonical address and sharing tags), sitemap.xml, robots.txt, robots-test.txt and, once, og-image.png.
 """
@@ -14,19 +14,27 @@ CRUMB = {"about": "About", "services": "Services", "listings": "Listings", "cont
          "terms": "Terms of Service", "privacy": "Privacy Policy"}
 NOINDEX = {"manage"}   # a tool page, not content: kept out of search results and out of sitemap.xml
 src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-pm = re.search(r"const P=\{(.*?)\};", src, re.S).group(1)
+app = open(os.path.join(ROOT, "assets", "app.js"), encoding="utf-8").read()   # the site script: the page names, airlines and FAQ are read from it
+# Cache-busting: the script is cached for a long time, so its address carries a short fingerprint of its content. Every page (and index.html itself) is stamped.
+import hashlib
+_v = hashlib.sha1(app.encode("utf-8")).hexdigest()[:10]
+_new = re.sub(r"/assets/app\.js\?v=\w+", "/assets/app.js?v=" + _v, src)
+if _new != src:
+    open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8").write(_new)
+    src = _new
+pm = re.search(r"const P=\{(.*?)\};", app, re.S).group(1)
 P = {k: (t, d) for k, t, d in re.findall(r'(\w+):\["([^"]*)","([^"]*)"\]', pm)}
 E = lambda x: html.escape(x, quote=True)
 import json
-AIRS = json.loads(re.search(r"const AIRS=(\[\[.*?\]\]);", src, re.S).group(1))   # the partner airlines: name, address part, code, region
+AIRS = json.loads(re.search(r"const AIRS=(\[\[.*?\]\]);", app, re.S).group(1))   # the partner airlines: name, address part, code, region
 
 def js_obj(text):
     """Reads a plain JavaScript object/array literal from index.html (unquoted keys) as JSON."""
     return json.loads(re.sub(r'(?<=[{,])([A-Za-z_]\w*):', r'"\1":', text))
-_i = src.index("const AIRX={")
-AIRX = js_obj(src[_i + len("const AIRX="):src.index("};", _i) + 1])
-_k = src.index("const FAQ=[")
-FAQ = json.loads(src[_k + len("const FAQ="):src.index("\n", _k)].rstrip().rstrip(";"))
+_i = app.index("const AIRX={")
+AIRX = js_obj(app[_i + len("const AIRX="):app.index("};", _i) + 1])
+_k = app.index("const FAQ=[")
+FAQ = json.loads(app[_k + len("const FAQ="):app.index("\n", _k)].rstrip().rstrip(";"))
 STEPS = [("Tell us your trip", "Share your route, dates and cabin through the form or by phone."),
          ("Receive your fares", "Your advisor returns the best available options with the fare rules explained."),
          ("Approve and ticket", "Choose your fare and we issue your tickets and confirm your seats."),
