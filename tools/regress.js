@@ -141,6 +141,63 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     out.flows["manage lookup"] = info;
     await ctx.close();
   }
+  // 4d. hand-offs between pages: airline quote box -> Contact (with the airline), "Change" on the trip summary -> Home, a Listings route -> Contact or the booking block
+  async function pickDates(p) {
+    for (const id of ["ddb", "rdb"]) {
+      const b = await p.$("#" + id); if (!b) continue;
+      await b.click(); await p.waitForTimeout(300);
+      const days = await p.$$("#cal button[data-d]:not([disabled])");
+      if (days.length > 12) { await days[id == "ddb" ? 8 : 14].click(); await p.waitForTimeout(300); }
+    }
+  }
+  const SHOW = () => ({
+    path: location.pathname + location.hash,
+    from: (document.getElementById("fa") || {}).value,
+    to: (document.getElementById("fb") || {}).value,
+    type: (document.getElementById("ty") || {}).value,
+    message: (document.getElementById("m") || {}).value,
+    receipt: document.getElementById("rc") && !document.getElementById("rc").hidden ? document.getElementById("rc").textContent.replace(/\s+/g, " ").trim().slice(0, 90) : null,
+    h1: [...document.querySelectorAll("h1")].filter(h => h.offsetParent).map(h => h.textContent.trim()),
+  });
+  {
+    const { ctx, p, errs } = await fresh();
+    const info = {};
+    await p.goto(base + "/airlines/qatar-airways/", { waitUntil: "load" });
+    await p.waitForTimeout(1200);
+    const card = await p.$(".ap-fc");
+    if (card) {
+      await card.click(); await p.waitForTimeout(600);
+      await pickDates(p);
+      await p.evaluate(() => document.getElementById("bf").requestSubmit());
+      await p.waitForTimeout(2500);
+      info.afterSubmit = await p.evaluate(SHOW);
+      const change = await p.$("#rce");
+      if (change) { await change.click(); await p.waitForTimeout(2500); info.afterChange = await p.evaluate(SHOW); }
+    }
+    info.errors = [...new Set(errs)];
+    out.flows["airline quote handoff"] = info;
+    await ctx.close();
+  }
+  {
+    const { ctx, p, errs } = await fresh();
+    const info = {};
+    await p.goto(base + "/routes/", { waitUntil: "load" });
+    await p.waitForTimeout(2500);
+    const btn = await p.$("#lg button[data-to]");
+    if (btn) {
+      info.row = await btn.evaluate(b => b.dataset.from + ">" + b.dataset.to + " " + b.dataset.cab);
+      await btn.click(); await p.waitForTimeout(2500);
+      info.afterPick = await p.evaluate(SHOW);
+    }
+    await p.goto(base + "/routes/", { waitUntil: "load" });
+    await p.waitForTimeout(2500);
+    const rtw = await p.$("#lg button[data-rtw]");
+    info.hasRtw = !!rtw;
+    if (rtw) { await rtw.click(); await p.waitForTimeout(2500); info.afterRtw = await p.evaluate(SHOW); }
+    info.errors = [...new Set(errs)];
+    out.flows["listings handoff"] = info;
+    await ctx.close();
+  }
   // 5. contact form: fill and send, expect the thank-you page
   {
     const { ctx, p, errs } = await fresh();

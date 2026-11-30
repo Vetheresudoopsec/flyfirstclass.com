@@ -12,17 +12,31 @@ function curRoute(){const h=(location.hash||"").slice(1);if(h=="thanks"||h=="tha
 // History calls can be refused (a page opened straight from a file, or inside a preview frame): the older #address then does the same job
 function hs(m,p,k){try{history[m](null,"",p)}catch(e){if(m=="pushState"&&k&&k!="home")location.hash="#"+k;else if(m=="pushState"&&k)location.hash=""}}
 // Each address carries only its own page, so a link to another page is a normal page load there (the home page carries every page and still switches in place)
-const here=k=>!!document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));
+const here=k=>{const e=document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));return!!e&&!e.hasAttribute("data-stub")};
+// A change to the booking block made on another page (a route picked in Listings) is kept for Home, which fills the boxes when it loads
+const fillLater=o=>{try{sessionStorage.setItem("ffc-fill",JSON.stringify(o))}catch(e){}goTo("home")};
 function goTo(k){if(!here(k)&&RP[k]){location.href=RP[k];return}hs("pushState",RP[k]||"/",k);go()}
 function nav(){const h=(location.hash||"").slice(1);if(h&&RP[h])hs("replaceState",RP[h]);go()}
 function meta(sel,attr,v){const e=document.querySelector(sel);if(e)e.setAttribute(attr,v)}
-function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!document.getElementById("p-"+sid)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
+function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!here(h)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
 addEventListener("popstate",nav);addEventListener("hashchange",()=>{if(RP[(location.hash||"").slice(1)])nav()});
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest("a[href]");if(!a||a.target||a.hasAttribute("download")||a.hasAttribute("data-j")||a.hasAttribute("data-quote"))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||u.search||PR[u.pathname]===undefined||!here(PR[u.pathname]))return;e.preventDefault();setTimeout(()=>{if(u.pathname!==location.pathname||location.hash)hs("pushState",u.pathname,PR[u.pathname]);go()},0)});   // after the other click handlers on the same link (they fill in the form first)
 nav();
 $("mb").onclick=()=>{const o=$("nav").classList.toggle("open");$("mb").setAttribute("aria-expanded",o)};
 {const d=document.querySelector(".b-diff"),q=matchMedia("(max-width:980px)"),f=()=>{if(!d)return;if(q.matches){d.tabIndex=0;d.setAttribute("role","group");d.setAttribute("aria-label","What makes us different")}else{d.removeAttribute("tabindex");d.removeAttribute("role");d.removeAttribute("aria-label")}};f();q.addEventListener("change",f)}
 
+// ---- Booking tabs ----
+const IC=['<path d="M2 10 22 2 15 22 11 14Z"/>','<path d="M4 6h16M4 12h10M4 18h16"/>'];
+const TN=["Request a Quote","Manage Booking"];
+{const t=$("t4"),set=()=>document.documentElement.style.setProperty("--tabh",Math.max(0,t.offsetHeight-1)+"px");addEventListener("resize",set);if(window.ResizeObserver)new ResizeObserver(set).observe(t);requestAnimationFrame(set)}
+$("t4").innerHTML=TN.map((n,i)=>`<button role="tab" type="button" aria-selected="${i==0}" data-i="${i}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[i]}</svg>${n}</button>`).join("");
+const TK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v2a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-2a2 2 0 0 1 0-6V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1Z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>';
+// Manage Booking tab: one slim bar the same height as Request a Quote. The reference field and the gold cell sit on the bottom row; Change, Upgrade and Cancel (what the next page offers) and the email-or-phone link sit above.
+const MGOPT=[["Change","M3 7h13M13 4l3 3-3 3M17 13H4M7 10l-3 3 3 3"],["Upgrade","M10 15V4.5M5.5 9 10 4.5 14.5 9M5 17.5h10"],["Cancel","M5.5 5.5l9 9M14.5 5.5l-9 9"]];
+{const d=document.createElement("div");d.className="tp x mg";d.id="tp1";d.hidden=true;
+ d.innerHTML=`<div class="mgb"><div class="mgo"><ul class="mgops" aria-label="What you can do once your request is open">${MGOPT.map(o=>`<li><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${o[1]}"/></svg>${o[0]}</li>`).join("")}</ul><p class="err" id="lke1" role="alert" hidden></p><a class="btn go mgnr" href="/manage-booking/" data-mg="hs">No Reference ID? Use Your Email or Phone</a></div><form class="lk" data-k="1"><div class="lf"><label for="lk1">Reference ID</label><div class="lfi">${TK}<input id="lk1" placeholder="FFC-XXXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24"></div></div><button class="btn mgf" type="submit"><small>Next Step</small>Find My Request</button></form></div>`;
+ $("tp0").parentNode.appendChild(d)}
+$("t4").onclick=e=>{const b=e.target.closest("button");if(!b)return;[...$("t4").children].forEach(x=>x.setAttribute("aria-selected",x==b));document.querySelectorAll(".tp").forEach((q,i)=>q.hidden=i!=b.dataset.i)};
 // ---- Bot checks: quiet and automatic, never a puzzle ----
 // Before routes, photos or requests are looked up, or a quote is sent, the page gets a short-lived signed pass from the server (POST /api/guard).
 // The server weighs a few signals: is this a normal browser, has anyone used the page, is the hidden field empty and, if you set it up, an invisible
@@ -109,6 +123,26 @@ const stFD=d=>d.stops===undefined||d.stops===""?null:stX(+d.stops,(d.via||"").sp
 // Stops stay hidden until the visitor asks for them; a direct route has nothing to hide, so it just says "Direct".
 const stx=x=>!x.stops?`<span class="sx dr">Direct</span>`:`<button type="button" class="mo stb" aria-expanded="false">Show Stops</button><span class="sx" hidden>${stp(x)}</span>`;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".stb");if(!b)return;const x=b.parentNode.querySelector(".sx"),o=x.hidden;x.hidden=!o;b.setAttribute("aria-expanded",String(o));b.textContent=o?"Hide Stops":"Show Stops"});
+// ---- Custom dropdowns (replace native selects) and airport autocomplete ----
+document.addEventListener("click",e=>document.querySelectorAll(".dd").forEach(w=>{if(!w.contains(e.target))w.close&&w.close()}));
+function csel(sel){
+ const d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value"),lab=document.querySelector('label[for="'+sel.id+'"]'),base=sel.getAttribute("aria-label")||(lab&&lab.textContent)||sel.id;
+ if(lab)lab.removeAttribute("for");
+ const w=document.createElement("div"),b=document.createElement("button"),ul=document.createElement("ul");w.className="dd";
+ b.type="button";b.className="db";b.setAttribute("aria-haspopup","listbox");b.setAttribute("aria-expanded","false");
+ ul.className="dl";ul.setAttribute("role","listbox");ul.hidden=true;
+ sel.parentNode.insertBefore(w,sel);w.append(sel,b,ul);sel.classList.add("nat");sel.tabIndex=-1;sel.setAttribute("aria-hidden","true");
+ let cur=0;
+ const txt=()=>sel.options[sel.selectedIndex].text,label=()=>{b.textContent=txt();b.setAttribute("aria-label",base+": "+txt())};
+ const draw=()=>{ul.innerHTML=[...sel.options].map((o,i)=>`<li role="option" data-i="${i}" class="${i==cur?"on":""}" aria-selected="${i==sel.selectedIndex}">${esc(o.text)}</li>`).join("");const on=ul.querySelector(".on");if(on)on.scrollIntoView({block:"nearest"})};
+ const open=v=>{ul.hidden=!v;b.setAttribute("aria-expanded",v);if(v){cur=sel.selectedIndex;draw()}};
+ const pick=i=>{d.set.call(sel,sel.options[i].value);label();open(false);sel.dispatchEvent(new Event("change",{bubbles:true}));b.focus()};
+ Object.defineProperty(sel,"value",{get(){return d.get.call(sel)},set(v){d.set.call(sel,v);label()}});
+ w.close=()=>open(false);
+ b.onclick=()=>open(ul.hidden);
+ b.onkeydown=e=>{const n=sel.options.length;if(e.key=="ArrowDown"||e.key=="ArrowUp"){e.preventDefault();if(ul.hidden)open(true);else{cur=(cur+(e.key=="ArrowDown"?1:-1)+n)%n;draw()}}else if((e.key=="Enter"||e.key==" ")&&!ul.hidden){e.preventDefault();pick(cur)}else if(e.key=="Escape")open(false)};
+ ul.onmousedown=e=>{const li=e.target.closest("li");if(li){e.preventDefault();pick(+li.dataset.i)}};
+ label()}
 // ---- Airport fields and multi-city rows (shared by the booking block, Listings and the request editor) ----
 function ac(inp){
  const w=document.createElement("div"),ul=document.createElement("ul");w.className="dd";ul.className="dl ac";ul.setAttribute("role","listbox");ul.hidden=true;
@@ -139,6 +173,192 @@ function DL(host,add,cnt,cls){const rows=()=>[...host.querySelectorAll(".mcx1")]
 if(document.getElementById("bf")){["ty","cb"].forEach(i=>csel($(i)));$("cb").value="Business class"}   // the booking block opens on Business class
 ["fa","fb","la","lb"].forEach(i=>{if(document.getElementById(i))ac($(i))});   // airport boxes: the booking block and the Listings search
 const MC=document.getElementById("mcl")?DL($("mcl"),$("mca"),$("mcn")):null;   // the booking block (home and airline pages)
+// ---- Date calendar (departure and return, with flexible windows) ----
+const DT={dep:"",dep2:"",ret:"",ret2:""};let CP=0,CK=null,CMo=new Date();CMo.setDate(1);
+// ---- Date helpers ----
+const pad=n=>String(n).padStart(2,"0"),isoD=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),TODAY=isoD(new Date());
+const dfm=(d,y)=>new Date(d+"T00:00").toLocaleDateString("en-GB",y?{day:"numeric",month:"short",year:"numeric"}:{day:"numeric",month:"short"});
+const drl=(a,b,y)=>b&&b!=a?dfm(a,y)+" to "+dfm(b,y):dfm(a,y);
+// ---- Date calendar: drawing and wiring ----
+function sync(){if(window.gcClear)gcClear();if(DT.dep&&DT.ret&&DT.ret<=(DT.dep2||DT.dep)){DT.ret="";DT.ret2=""}   // a return can never be on or before the departure
+ const one=$("ty").value=="One way",rt=$("ty").value=="Round-trip",f=$("fx").checked;if(!rt||(DT.dep&&DT.ret))$("de").hidden=true;
+ $("ddl").textContent=f?"Departure window":"Departing on";$("rdl").textContent=f?"Return window":"Returning on";
+ $("ddb").textContent=DT.dep?drl(DT.dep,DT.dep2):"Select a date";$("ddb").classList.toggle("e",!DT.dep);
+ $("rdb").textContent=one?"No return":DT.ret?drl(DT.ret,DT.ret2):(rt?"Select a return date":"Add a return (optional)");$("rdb").classList.toggle("e",one||!DT.ret)}
+let LKT=0,LASTP="",ANI=false;
+function drawCal(){const f=$("fx").checked,hi=DT.dep2||DT.dep,min=CP==1?(CK=="ret"?DT.ret:hi||TODAY):TODAY,strict=CP==1&&CK!="ret"&&!!hi,one=$("ty").value=="One way",rt=$("ty").value=="Round-trip";
+ const msg=CP==0?(f?(CK?"Now pick the last day you could leave":"Select your departure window: the first and last day you could leave"):"Select your departure date"):(f?(CK?"Now pick the last day you could return":rt?"Select your return window":"Select your return window, or skip the return"):(rt?"Select your return date":"Select your return date, or skip the return"));
+ $("dr").dataset.ph=CP;
+ const A=DT.dep,Z=DT.ret2||DT.ret||DT.dep2,band=!!(A&&Z&&Z>A);   // the pill runs from the departure through to the last date chosen
+ const month=k=>{const m=new Date(CMo.getFullYear(),CMo.getMonth()+k,1),n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(),lead=(m.getDay()+6)%7,narrow=window.innerWidth<=800;
+  let h=`<div class="cn">${k==0?'<button type="button" data-cm="-1" aria-label="Previous month">&lsaquo;</button>':"<span></span>"}<b>${m.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</b>${(k==1||narrow)?'<button type="button" data-cm="1" aria-label="Next month">&rsaquo;</button>':"<span></span>"}</div><div class="cdg">`+["M","T","W","T","F","S","S"].map(x=>`<span>${x}</span>`).join("")+"<i></i>".repeat(lead);
+  for(let d=1;d<=n;d++){const i=m.getFullYear()+"-"+pad(m.getMonth()+1)+"-"+pad(d),sel=[DT.dep,DT.dep2,DT.ret,DT.ret2].includes(i),dis=strict?i<=min:i<min,wd=(lead+d-1)%7,first=wd==0||d==1,last=wd==6||d==n;
+   let c=sel?"sel"+(ANI&&i==LASTP?" pop":""):"";
+   if(band&&i>=A&&i<=Z){if(i==A){if(!last)c+=" rs"}else if(i==Z){if(!first)c+=" re"}else c+=" rm"+(first?" rl":"")+(last?" rr":"")}
+   h+=`<button type="button" data-d="${i}" class="${c.trim()}"${band&&i>=A&&i<=Z?` style="--k:${Math.min(24,Math.round((new Date(i+"T00:00")-new Date(A+"T00:00"))/864e5))}"`:""}${dis?" disabled":""} aria-label="${new Date(i+"T00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}">${d}</button>`}
+  return h+"<i></i>".repeat(Math.max(0,42-lead-n))+"</div>"};   // always six rows, so the box never changes height between months
+ $("cal").classList.remove("pvon");$("cal").classList.toggle("an",ANI);ANI=false;
+ $("cal").innerHTML=`<p class="vh" aria-live="polite">${msg}</p><div class="cm"><div>${month(0)}</div><div class="m2">${month(1)}</div></div><div class="cf2"><p>${DT.dep?"Depart: "+drl(DT.dep,DT.dep2,1):"Depart: not set"}${one?" &middot; No return":DT.ret?" &middot; Return: "+drl(DT.ret,DT.ret2,1):""}${CK?" &middot; Now pick the last day":""}</p><div>${CP==1&&!rt?'<button type="button" class="btn o sm" id="cskip">Skip Return</button> ':""}<button type="button" class="btn sm" id="cdone">Done</button></div></div>`}
+function openCal(ph){pxClose();CP=ph==1&&DT.dep?1:0;CK=null;const ref=CP==1?(DT.ret||DT.dep):DT.dep;CMo=ref?new Date(ref+"T00:00"):new Date();CMo.setDate(1);$("cal").hidden=false;drawCal()}
+function closeCal(){$("cal").hidden=true;CK=null;if(DT.ret&&$("ty").value=="One way"){$("ty").value="Round-trip"}ty()}
+function lockCal(ms){LKT=Date.now()+ms;const c=$("cal");c.classList.add("clk");clearTimeout(lockCal.t);lockCal.t=setTimeout(()=>{c.classList.remove("clk");setTimeout(()=>{const h=c.querySelector("button[data-d]:hover");if(h)pvShow(h)},80)},ms)}
+// Hover preview: the dates between the departure and the date under the pointer (or between it and the return) light up before the click.
+const pvR=d=>{const hi=DT.dep2||DT.dep;
+ if(CP==1){const lo=CK=="ret"?DT.ret:hi;return lo&&d>lo?[lo,d]:null}
+ if(CK=="dep")return d>DT.dep?[DT.dep,d]:null;
+ return DT.ret&&d<DT.ret?[d,DT.ret]:null};
+function pvClear(){const c=$("cal");c.classList.remove("pvon");c.querySelectorAll(".pm,.ps,.pe,.pl,.pr,.pvt").forEach(x=>x.classList.remove("pm","ps","pe","pl","pr","pvt"))}
+function pvShow(b){pvClear();if(!b||b.disabled||$("cal").classList.contains("clk"))return;const d=b.dataset.d,r=pvR(d);if(!r)return;
+ const c=$("cal");c.classList.add("pvon");b.classList.add("pvt");
+ c.querySelectorAll(".cdg").forEach(g=>{const L=[...g.querySelectorAll("button[data-d]")];L.forEach((x,k)=>{const i=x.dataset.d;if(i<r[0]||i>r[1])return;
+  const wd=(new Date(i+"T00:00").getDay()+6)%7,first=wd==0||k==0,last=wd==6||k==L.length-1;
+  if(i==r[0]){if(!last)x.classList.add("ps")}else if(i==r[1]){if(!first)x.classList.add("pe")}else x.classList.add("pm",...(first?["pl"]:[]),...(last?["pr"]:[]))})})}
+$("cal").addEventListener("mouseover",e=>pvShow(e.target.closest&&e.target.closest("button[data-d]")));
+$("cal").addEventListener("mouseout",e=>{const t=e.relatedTarget;if(!t||!t.closest||!t.closest("button[data-d]"))pvClear()});
+$("cal").addEventListener("focusin",e=>pvShow(e.target.closest&&e.target.closest("button[data-d]")));
+// Picking a date: a short pause follows so a double-click or a slip cannot set a second date. The last date picked stays the active one (the next click adjusts it) until the other box is chosen; the other one is only offered next when it is still empty.
+function pickD(d){const f=$("fx").checked,hi=DT.dep2||DT.dep;
+ if(Date.now()<LKT)return;
+ if(CP==0){
+  if(f&&CK=="dep"&&d>=DT.dep){DT.dep2=d;CK=null;if(DT.ret&&DT.ret<=d){DT.ret="";DT.ret2=""}if(!DT.ret)CP=1}
+  else{DT.dep=d;DT.dep2="";if(DT.ret&&DT.ret<=d){DT.ret="";DT.ret2=""}if(f)CK="dep";else if(!DT.ret)CP=1}}
+ else{
+  if(f&&CK=="ret"&&d>=DT.ret){DT.ret2=d;CK=null}
+  else{if(d<=hi)return;DT.ret=d;DT.ret2="";if(f)CK="ret"}
+  if($("ty").value=="One way"){$("ty").value="Round-trip";ty()}}
+ LASTP=d;ANI=true;lockCal(320);sync();drawCal()}
+$("cal").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.cm){CMo=new Date(CMo.getFullYear(),CMo.getMonth()+ +b.dataset.cm,1);drawCal()}
+ else if(b.dataset.d)pickD(b.dataset.d);
+ else if(b.id=="cskip"){DT.ret="";DT.ret2="";$("ty").value="One way";closeCal()}
+ else if(b.id=="cdone")closeCal()};
+$("ddb").closest(".c").onclick=()=>openCal(0);$("rdb").closest(".c").onclick=()=>openCal(1);
+$("fx").addEventListener("change",()=>{if($("fx").checked){Object.assign(DT,{dep:"",dep2:"",ret:"",ret2:""});sync();openCal(0)}else{DT.dep2="";DT.ret2="";sync();if(!$("cal").hidden)drawCal()}});
+document.addEventListener("click",e=>{if($("cal").hidden)return;if(!e.composedPath().includes($("dr")))closeCal()});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("cal").hidden){closeCal();$("ddb").focus()}});
+// ---- Passenger count helpers ----
+const PXMAX=9,PX={a:1,k:0};
+const paxText=(a,k)=>a+(a==1?" adult":" adults")+(k?", "+k+(k==1?" child":" children"):"");
+const PXBIG="Up to 9 travellers per booking. For a larger group, mention it in your message and your advisor will arrange it.";
+// ---- Passengers panel (adults and children): + / - buttons, or type the number ----
+function pxNote(t){$("pxn").textContent=t||""}
+function pxDraw(typing){
+ if(typing!="a")$("pxa").value=PX.a;if(typing!="k")$("pxk").value=PX.k;
+ const t=paxText(PX.a,PX.k),tot=PX.a+PX.k,q=x=>$("pxp").querySelector('[data-s="'+x+'"]');
+ $("pxt").textContent=t;$("pxb").setAttribute("aria-label","Passengers: "+t);$("pxs").textContent=t;
+ q("a-1").disabled=PX.a<=1;q("k-1").disabled=PX.k<=0;q("a+1").disabled=q("k+1").disabled=tot>=PXMAX}
+function setPx(a,k){PX.a=Math.max(1,Math.min(PXMAX,+a||1));PX.k=Math.max(0,Math.min(PXMAX-PX.a,+k||0));pxDraw()}
+function pxStep(w,d){
+ if(d>0&&PX.a+PX.k>=PXMAX){pxNote(PXBIG);return}
+ const v=PX[w]+d;if(v<(w=="a"?1:0))return;
+ PX[w]=v;pxNote("");pxDraw()}
+function pxOpen(){if(!$("cal").hidden)closeCal();$("pxp").hidden=false;$("pxb").setAttribute("aria-expanded","true");pxNote("");pxDraw();$("pxp").focus()}
+function pxClose(f){if($("pxp").hidden)return;$("pxp").hidden=true;$("pxb").setAttribute("aria-expanded","false");pxNote("");pxDraw();if(f)$("pxb").focus()}
+$("pxb").onclick=()=>$("pxp").hidden?pxOpen():pxClose();
+$("pxp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id=="pxd")pxClose(true);else if(b.dataset.s)pxStep(b.dataset.s[0],+b.dataset.s.slice(1))};
+["a","k"].forEach(w=>{const el=$(w=="a"?"pxa":"pxk");
+ el.addEventListener("input",()=>{
+  const raw=el.value.replace(/\D/g,"").slice(0,2);el.value=raw;
+  if(raw===""){pxNote("");return}                                  // cleared while typing: the count is set when a number is entered
+  let v=+raw;const max=PXMAX-(w=="a"?PX.k:PX.a);
+  if(w=="a"&&v<1){pxNote("At least one adult is needed to travel.");return}
+  if(v>max){v=max;el.value=v;pxNote(PXBIG)}else pxNote("");
+  PX[w]=v;pxDraw(w)});
+ el.addEventListener("blur",()=>pxDraw());                          // an empty or invalid box goes back to the last valid number
+ el.addEventListener("focus",()=>el.select());
+ el.addEventListener("keydown",e=>{
+  if(e.key=="ArrowUp"||e.key=="ArrowDown"){e.preventDefault();pxStep(w,e.key=="ArrowUp"?1:-1)}
+  else if(e.key=="Enter"){e.preventDefault();pxDraw();pxClose(true)}})});   // Enter must not submit the booking form
+document.addEventListener("click",e=>{if($("pxp").hidden)return;const p=e.composedPath();if(!p.includes($("pxp"))&&!p.includes($("pxb")))pxClose()});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!$("pxp").hidden)pxClose(true)});
+pxDraw();
+const SB=["One way","Multi-city","Round-trip"],SBB=[...$("sb").querySelectorAll("button")];
+function ty(){const v=$("ty").value,mc=v=="Multi-city";window.spSync&&spSync();$("mcx").hidden=!mc;$("fbl").textContent=mc?"Destination 1":"Going to";if(mc&&!MC.n())MC.put("");if(v=="One way"){DT.ret="";DT.ret2=""}sync();SBB.forEach((b,i)=>b.classList.toggle("on",SB[i]==v))}
+SBB.forEach((b,i)=>b.onclick=()=>{$("ty").value=SB[i];ty()});$("ty").onchange=ty;
+// ---- Booking request and receipt ----
+let BK=null;try{BK=JSON.parse(sessionStorage.getItem("ffc-bk")||"null")}catch(e){}
+function setBK(b){BK=b;try{sessionStorage.setItem("ffc-bk",JSON.stringify(b))}catch(e){}rc()}
+function book(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})});goTo("contact")}
+function rc(){try{phSync()}catch(e){}const E=document.getElementById("rc");if(!E)return;if(!BK){E.hidden=true;return}
+ const it=(k,v,c)=>`<div${c?` class="${c}"`:""}><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+ E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
+if(document.getElementById("rc"))$("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
+  if(ACTREF||(sub&&sub.ref==BK.ref)){e.preventDefault();mgGo(true);return}   // a request that was already sent is changed on the Manage Booking page; only an unsent trip goes back to the booking form
+  if(typeof restoreBK=="function")restoreBK();else try{sessionStorage.setItem("ffc-restore","1")}catch(e){}}};   // the booking block is on the home page: from another page the link loads Home, which fills the boxes from the saved trip
+// "See available routes" opens the Routes page for the route in the boxes above (just the departure city when no destination is chosen yet).
+const SRM="Choose a departure city to see available routes.";
+function seeRoutes(){const o=cd($("fa").value),d=cd($("fb").value),E=$("de");
+ if(!o){E.textContent=SRM;E.hidden=false;$("fa").focus();return}
+ if(E.textContent==SRM)E.hidden=true;const nm1=v=>v.replace(/\s*\(.*\)\s*$/,"").trim();goRoute(o,N[o]||nm1($("fa").value)||o,d,d?N[d]||nm1($("fb").value)||d:"")}
+if(document.getElementById("bf")){$("sr").onclick=seeRoutes;$("fa").addEventListener("change",()=>{const E=$("de");if(!E.hidden&&E.textContent==SRM&&cd($("fa").value))E.hidden=true});}
+if(document.getElementById("bf")){$("swp").onclick=()=>{const t=$("fa").value;$("fa").value=$("fb").value;$("fb").value=t};}
+// ---- Stops on the booking page ----
+// A route with stops is not sent straight to the request page: the visitor comes back to the booking page to confirm the details, and when the route has several stop options
+// (for example "Doha (DOH)" or "Dubai (DXB)") a small picker under the swap arrows lets them choose the stop they want.
+var SP=null;   // {o,d,n,via:[stop lists],pick}: the stops of the route chosen for the pair now in the boxes
+const spOpts=()=>SP&&SP.n>=1&&SP.via.length>1&&$("ty").value!="Multi-city"?SP.via:[];
+const spStops=()=>{const o=cd($("fa").value),d=cd($("fb").value);return SP&&SP.o==o&&SP.d==d&&$("ty").value!="Multi-city"?stX(SP.n,SP.pick?[SP.pick]:SP.via):null};   // pick: null = not chosen yet, "" = no preference, otherwise the chosen stop
+function spOpen(v){$("stp2").hidden=!v;$("stn").setAttribute("aria-expanded",String(v));if(v){const o=$("stp2").querySelector('.sto[aria-checked="true"]')||$("stp2").querySelector(".sto");if(o)o.focus()}}
+function spNote(){const E=$("sn");if(!SP||$("ty").value=="Multi-city"){E.hidden=true;return}
+ const k=SP.n==1?"1 stop":SP.n+" stops",m=spOpts().length&&SP.pick===null;
+ E.textContent="Route selected: "+nm(SP.o)+" to "+nm(SP.d)+", "+(m?k+". Choose your stop under the arrows, check your details, then press Request a Free Quote.":stpP(SP.n,SP.pick?[SP.pick]:SP.via)+". Check your details, then press Request a Free Quote.");E.hidden=false}
+function spRender(){const w=$("stw"),o=spOpts();w.hidden=!o.length;
+ if(!SP||$("ty").value=="Multi-city")$("sn").hidden=true;else if(SP.note)spNote();
+ if(!o.length){$("stp2").hidden=true;$("stn").setAttribute("aria-expanded","false");return}
+ $("stt").textContent=SP.pick?"Via "+SP.pick:SP.pick===""?"Any of These Stops":"Choose Your Stop";
+ const k=SP.n==1?"1 stop":SP.n+" stops";
+ $("stp2").innerHTML=`<h4>Choose your stop</h4><p>This route has ${o.length} options for its ${SP.n==1?"stop":"stops"}.</p><div role="radiogroup" aria-label="Stop options">`+o.map(v=>`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===v}" data-v="${esc(v)}"><span>${esc(v)}<small>${k}</small></span></button>`).join("")+`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===""}" data-v=""><span>No Preference<small>Your advisor chooses from these options</small></span></button></div>`}
+function spSync(){if(SP&&(cd($("fa").value)!=SP.o||cd($("fb").value)!=SP.d)){SP=null;$("sn").hidden=true}spRender()}
+function pickRoute(f,t,cab,st){if(!here("home")){fillLater({k:"pick",a:[f,t,cab,st]});return}ACTREF=null;ACTKIND="";
+ if($("ty").value=="Multi-city"){$("ty").value="Round-trip";ty()}
+ $("fa").value=f;$("fb").value=t;if(cab&&[...$("cb").options].some(o=>o.value==cab))$("cb").value=cab;
+ SP={o:cd(f),d:cd(t),n:st.n,via:st.via,pick:st.via.length==1?st.via[0]:null,note:1};
+ $("t4").children[0].click();spRender();$("de").hidden=true;
+ if(curRoute()!="home")goTo("home");
+ setTimeout(()=>{$("bk").scrollIntoView();if(spOpts().length)spOpen(true);else{const b=$("bf").querySelector(".fare");b&&b.focus({preventScroll:true})}},120)}
+$("stn").onclick=()=>spOpen($("stp2").hidden);
+$("stp2").onclick=e=>{const b=e.target.closest(".sto");if(!b||!SP)return;SP.pick=b.dataset.v;spRender();spOpen(false);$("stn").focus()};
+$("stp2").onkeydown=e=>{const L=[...$("stp2").querySelectorAll(".sto")],i=L.indexOf(document.activeElement);
+ if(e.key=="ArrowDown"||e.key=="ArrowUp"){e.preventDefault();L[(i+(e.key=="ArrowDown"?1:-1)+L.length)%L.length].focus()}
+ else if(e.key=="Escape"){e.preventDefault();spOpen(false);$("stn").focus()}};
+document.addEventListener("click",e=>{if(!$("stp2").hidden&&!$("stw").contains(e.target))spOpen(false)});
+["fa","fb"].forEach(i=>["input","change"].forEach(v=>$(i).addEventListener(v,spSync)));$("swp").addEventListener("click",spSync);$("ty").addEventListener("change",spSync);
+// ---- Fill the booking block from the saved trip ("Change" on the trip summary) ----
+function restoreBK(){if(!BK)return;
+  $("t4").children[0].click();$("fa").value=BK.from;$("fb").value=BK.to;MC.clear();Object.assign(DT,{dep:BK.dep||"",dep2:BK.dep2||"",ret:BK.ret||"",ret2:BK.ret2||""});$("fx").checked=BK.flex;$("ty").value=BK.trip=="Return"?"Round-trip":BK.trip;if(BK.a)setPx(BK.a,BK.k||0);if([...$("cb").options].some(o=>o.value==BK.cabin))$("cb").value=BK.cabin;ty();if(BK.trip=="Multi-city"){MC.clear();(BK.via||[]).forEach(x=>MC.put(x));if(!MC.n())MC.put("")}SP=BK.sp?{o:cd(BK.from),d:cd(BK.to),n:BK.sp.n,via:BK.sp.via,pick:BK.sp.pick==null?null:BK.sp.pick}:null;$("sn").hidden=true;spRender();setTimeout(()=>$("bk").scrollIntoView(),80)}
+// ---- Request-a-quote checks: every box must be filled; the first one that is not gets the guided callout ----
+const GCI={pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'};
+function gcClear(){document.querySelectorAll(".gc").forEach(e=>e.remove());document.querySelectorAll(".gh").forEach(e=>e.classList.remove("gh"));document.querySelectorAll("[data-gcd]").forEach(e=>{e.removeAttribute("aria-describedby");e.removeAttribute("data-gcd")})}
+function gcShow(L){gcClear();if(!L.length)return;gcAt=Date.now();const a=L[0],cell=a.el.closest(".c")||a.el.parentNode,n=L.length,c=document.createElement("div");
+ cell.classList.add("gh");c.className="gc";c.id="gct";c.setAttribute("role","alert");
+ c.innerHTML=`<div class="gt"><span class="gi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GCI[a.i||"pin"]}</svg></span><div><b>${esc(a.t)}</b><p>${esc(a.h)}</p></div></div><div class="gf"><b>${n>1?"1 of "+n+" to finish":"Last one to finish"}</b>${n>1?`<span>Next: ${esc(L[1].n)}</span>`:""}</div>`;
+ cell.appendChild(c);a.el.setAttribute("aria-describedby","gct");a.el.dataset.gcd="1";
+ if(getComputedStyle(c).position=="absolute"){const r=c.getBoundingClientRect();let dx=0;if(r.right>innerWidth-12)dx=innerWidth-12-r.right;if(r.left+dx<12)dx=12-r.left;if(dx){c.style.left=(12+dx)+"px";c.style.setProperty("--gx",(28-dx)+"px")}}
+ try{a.el.focus({preventScroll:true})}catch(e){}
+ c.scrollIntoView({block:"nearest",behavior:"smooth"})}
+let gcAt=0;$("bk").addEventListener("input",()=>{gcClear()});$("bk").addEventListener("change",()=>{if(Date.now()-gcAt>400)gcClear()});
+document.addEventListener("pointerdown",e=>{if(e.target.closest&&!e.target.closest(".gc")&&document.querySelector(".gc"))gcClear()});
+addEventListener("keydown",e=>{if(e.key=="Escape")gcClear()});
+$("bf").onsubmit=e=>{e.preventDefault();$("de").hidden=true;
+ const mc=$("ty").value=="Multi-city",rt=$("ty").value=="Round-trip",L=[];
+ const fa0=okPlace($("fa").value),fb0=okPlace($("fb").value);
+ const ask=(el,c,w,n,again)=>{if(c)return;const typed=el.value.trim();L.push({el,i:"pin",n,t:typed?"Choose "+again+" from the list":w[0],h:typed?"Pick it from the suggestions as you type.":w[1]})};
+ ask($("fa"),fa0,["Where are you flying from?","Type a city or airport, then choose it from the list."],"departure","your airport");
+ ask($("fb"),fb0,["Where are you flying to?","Type a city or airport, then choose it from the list."],"destination","your destination");
+ if(fa0&&fb0&&fa0==fb0)L.push({el:$("fb"),i:"pin",n:"destination",t:"Choose a different destination",h:"Your departure and destination are the same."});
+ let xs=[],cs2=[];
+ if(mc){if(!MC.n())MC.put("");xs=MC.get();cs2=xs.map(i=>okPlace(i.value));   // MC.get() skips empty boxes, so an unused extra box is ignored as before
+  if(!xs.length){const r=MC.rows()[0];if(r)L.push({el:r.querySelector("input"),i:"pin",n:"stop 2",t:"Where are you going next?",h:"Add at least one more destination for a multi-city trip."})}
+  xs.forEach((i,k)=>{const nx="stop "+(k+2);
+   if(!cs2[k]){const typed=i.value.trim();L.push({el:i,i:"pin",n:nx,t:typed?"Choose this stop from the list":"Where are you going next?",h:typed?"Pick it from the suggestions as you type, or remove the box.":"Type a city or airport, then choose it from the list. Remove the box if you do not need it."})}
+   else if(cs2[k]==(k?cs2[k-1]:fb0))L.push({el:i,i:"pin",n:nx,t:"Choose a different stop",h:"This stop is the same as the one before it."})})}
+ if(!DT.dep)L.push({el:$("ddb"),i:"cal",n:"departure date",t:"When do you want to leave?",h:"Choose your departure date."});
+ if(rt&&!DT.ret)L.push({el:$("rdb"),i:"cal",n:"return date",t:"When are you coming back?",h:"Choose your return date."});
+ if(L.length){gcShow(L);return}
+ gcClear();
+ $("fa").value=nm(fa0);$("fb").value=nm(fb0);let via=[];
+ if(mc){xs.forEach((i,k)=>{i.value=nm(cs2[k])});via=cs2.map(nm)}
+ const o=cd($("fa").value),d=cd($("fb").value),sp=spStops();book(o?nm(o):$("fa").value,d?nm(d):$("fb").value,null,via,sp,sp?{n:SP.n,via:SP.via,pick:SP.pick}:null)};
 // ---- Listings (routes near the visitor) ----
 let LO=null,LR=[],LV="all",LS="all",LIVE=false,LG=false,LI=false,seq=0,PEND=0,LRTW=false,ERRM="",BOTM="",LD="";
 const ctry=n=>/^(United States|United Kingdom|United Arab Emirates|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Dominican Republic|Czech Republic|Cayman Islands|Marshall Islands|Comoros|Central African Republic)$/.test(n||"")?"the "+n:(n||"");   // "the United States", "the Netherlands"
@@ -161,6 +381,7 @@ DXB:["1607414851776-f2fcc379fb48","Karen Dalton","city-skyline-across-body-of-wa
 function banner(l){const n=N[LD]||(LR.find(x=>x.iata==LD)||{}).city||LD,pic=PIC[LD];
  return`<div class="im ban" data-c="${esc(n)}" data-i="${esc(LD)}">${pic?`<img src="https://images.unsplash.com/photo-${pic}?auto=format&fit=crop&w=1600&q=75" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="bt"><span>Routes to</span><h2>${esc(n)}</h2><p>${esc(LO.city)} (${esc(LO.code)}) to ${esc(n)} (${esc(LD)})${l.length?" &middot; "+l.length+" option"+(l.length==1?"":"s"):""}</p></div></div>`}
 const card=x=>{const n=N[x.iata]||x.city||x.iata,fc=x.cabins.some(k=>k.c=="First");return`<article class="lr${LD?" nb":""}">${LD?"":`<div class="im" data-c="${esc(n)}" data-i="${esc(x.iata)}">${PIC[x.iata]?`<img src="https://images.unsplash.com/photo-${PIC[x.iata]}?auto=format&fit=crop&w=700&q=70" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="tags">${x.cabins.map(k=>`<span>${k.c}</span>`).join("")}</div></div>`}<div class="rb"><div><h3>${esc(LO.code)} to ${esc(x.iata)}</h3><p>${esc(LO.city)} to ${esc(n)}</p><p class="sp">${stx(x)}</p></div><div class="rcab">${x.cabins.map(k=>`<div><b>${k.c}</b><span class="lgs">${lgx(k.a)}</span></div>`).join("")}</div><button class="btn sm go" type="button" data-from="${esc(LO.city)} (${esc(LO.code)})" data-to="${esc(n)} (${esc(x.iata)})" data-cab="${fc?"First class":"Business class"}"${stD(x)}>Request This Route</button></div></article>`};
+// ---- Destination photo cache (Listings, Top destinations and the airline pages) ----
 // Photos for Listings rows whose destination has no bundled picture: fetched from the server (Unsplash, cached there).
 const PHC=new Map();
 // One server call for the photos of these destination codes; what comes back is kept in PHC. Returns the reply ({photos, pending}), or null.
@@ -169,6 +390,7 @@ function paint(){document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")
 async function fillPhotos(n=0){const need=[...new Set([...document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")].map(e=>e.dataset.i))].filter(c=>!PIC[c]&&!PHC.has(c));
  if(!need.length||n>10)return;
  try{const j=await phAsk(need);if(!j)return;paint();if(j.pending&&j.pending.length)setTimeout(()=>fillPhotos(n+1),3500)}catch(e){}}
+// ---- Listings filter chips ----
 // Filters that cannot match the search are hidden: with a destination only its own region is offered, and a cabin nobody flies is dropped.
 function chipsFor(){const REG=["europe","apac","americas","me","africa"],dr=LD?(PH[LD]||[])[1]:"";
  [...$("ch").children].forEach(b=>{const f=b.dataset.f;let show=true;
@@ -391,4 +613,10 @@ const AIRL=["Singapore Airlines","Emirates","Etihad","Qatar Airways","Cathay Pac
  mn.querySelector(".mp").addEventListener("click",e=>{if(e.target.closest("a"))set(false)});
  addEventListener("resize",()=>set(false));
 })();
-window.__rd=1;go();
+// ---- Route shortcuts: open Listings for a route, or the booking block for an around-the-world trip ----
+function goRoute(o,oc,d,dn){LO={code:o,city:oc};LG=true;LI=true;if(d)N[d]=N[d]||dn;$("la").value=oc+" ("+o+")";$("lb").value=d?dn+" ("+d+")":"";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));goTo("listings");loadL(d||"")}
+function rtwFill(c,city){N[c]=N[c]||city;$("ty").value="Multi-city";ty();$("fa").value=city+" ("+c+")";goTo("home");setTimeout(()=>{$("bf").scrollIntoView({behavior:"smooth",block:"center"});try{$("fb").focus({preventScroll:true})}catch(e){}},80)}
+function goRTW(){const g=TO||LO;if(!g)return;if(!here("home")){fillLater({k:"rtw",a:[g.code,g.city]});return}rtwFill(g.code,g.city)}
+function applyFill(){let v=null;try{v=JSON.parse(sessionStorage.getItem("ffc-fill")||"null");sessionStorage.removeItem("ffc-fill")}catch(e){}   // what another page left for the booking block
+ if(v&&v.k=="pick")pickRoute(...v.a);else if(v&&v.k=="rtw")rtwFill(...v.a)}
+ty();rc();window.__rd=1;go();

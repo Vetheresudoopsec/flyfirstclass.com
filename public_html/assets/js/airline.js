@@ -12,26 +12,19 @@ function curRoute(){const h=(location.hash||"").slice(1);if(h=="thanks"||h=="tha
 // History calls can be refused (a page opened straight from a file, or inside a preview frame): the older #address then does the same job
 function hs(m,p,k){try{history[m](null,"",p)}catch(e){if(m=="pushState"&&k&&k!="home")location.hash="#"+k;else if(m=="pushState"&&k)location.hash=""}}
 // Each address carries only its own page, so a link to another page is a normal page load there (the home page carries every page and still switches in place)
-const here=k=>!!document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));
+const here=k=>{const e=document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));return!!e&&!e.hasAttribute("data-stub")};
+// A change to the booking block made on another page (a route picked in Listings) is kept for Home, which fills the boxes when it loads
+const fillLater=o=>{try{sessionStorage.setItem("ffc-fill",JSON.stringify(o))}catch(e){}goTo("home")};
 function goTo(k){if(!here(k)&&RP[k]){location.href=RP[k];return}hs("pushState",RP[k]||"/",k);go()}
 function nav(){const h=(location.hash||"").slice(1);if(h&&RP[h])hs("replaceState",RP[h]);go()}
 function meta(sel,attr,v){const e=document.querySelector(sel);if(e)e.setAttribute(attr,v)}
-function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!document.getElementById("p-"+sid)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
+function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!here(h)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
 addEventListener("popstate",nav);addEventListener("hashchange",()=>{if(RP[(location.hash||"").slice(1)])nav()});
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest("a[href]");if(!a||a.target||a.hasAttribute("download")||a.hasAttribute("data-j")||a.hasAttribute("data-quote"))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||u.search||PR[u.pathname]===undefined||!here(PR[u.pathname]))return;e.preventDefault();setTimeout(()=>{if(u.pathname!==location.pathname||location.hash)hs("pushState",u.pathname,PR[u.pathname]);go()},0)});   // after the other click handlers on the same link (they fill in the form first)
 nav();
 $("mb").onclick=()=>{const o=$("nav").classList.toggle("open");$("mb").setAttribute("aria-expanded",o)};
 {const d=document.querySelector(".b-diff"),q=matchMedia("(max-width:980px)"),f=()=>{if(!d)return;if(q.matches){d.tabIndex=0;d.setAttribute("role","group");d.setAttribute("aria-label","What makes us different")}else{d.removeAttribute("tabindex");d.removeAttribute("role");d.removeAttribute("aria-label")}};f();q.addEventListener("change",f)}
 
-// ---- Hero carousel ----
-const SL=[...document.querySelectorAll(".sl")],HP=[...document.querySelectorAll(".hsl")],DS=[...document.querySelectorAll(".ind .d")],HE=$("hero");let si=0,ht,dealOn=false,dealFn=null,pl=!matchMedia("(prefers-reduced-motion:reduce)").matches;
-// Photos cross-fade; the headline slides out one way and the next slides in from the other (d = 1 forward, -1 back).
-function ss(i,d){const p=si;si=(i+SL.length)%SL.length;HE.style.setProperty("--d",d||1);SL.forEach((x,k)=>{x.classList.toggle("on",k==si);x.classList.toggle("out",k==p&&p!=si);x.setAttribute("aria-hidden",String(k!=si))});HP.forEach((x,k)=>x.classList.toggle("on",k==si));DS.forEach((b,k)=>b.classList.toggle("on",k==si));HE.classList.toggle("hc",dealOn&&si==1);if(dealFn&&si!=1)setTimeout(()=>{if(dealFn&&si!=1)dealFn()},800)}
-function pz(){$("pz").innerHTML=pl?"&#10074;&#10074;":"&#9654;";$("pz").setAttribute("aria-label",pl?"Pause slideshow":"Play slideshow")}
-function arm(){clearInterval(ht);ht=setInterval(()=>{if(pl&&!document.hidden)ss(si+1)},6500)}
-function man(i,d){ss(i,d);arm()}
-DS.forEach((b,k)=>b.onclick=()=>man(k,k>si?1:-1));$("pz").onclick=()=>{pl=!pl;pz()};pz();
-$("hprev").onclick=()=>man(si-1,-1);$("hnext").onclick=()=>man(si+1,1);arm();
 // ---- Booking tabs ----
 const IC=['<path d="M2 10 22 2 15 22 11 14Z"/>','<path d="M4 6h16M4 12h10M4 18h16"/>'];
 const TN=["Request a Quote","Manage Booking"];
@@ -90,11 +83,6 @@ async function gf(u,o,need,quiet,again){o=o||{};let t="";try{t=await gToken(need
  const r=await fetch(u,{...o,headers:h});
  if(r.status==403&&!again){let j=null;try{j=await r.clone().json()}catch(e){}if(j&&j.stale){GD.tok="";GD.exp=0;try{sessionStorage.removeItem("ffc-g")}catch(e){}return gf(u,o,need,quiet,true)}}
  return r}
-// ---- Manage booking side panel photo: the destination of the request that was found; until then (or if that city has no photo) any photo already saved on the server ----
-const advPic=c=>PIC[c]?{url:"https://images.unsplash.com/photo-"+PIC[c]+"?auto=format&fit=crop&w=1400&q=75"}:null;
-async function advFor(code){if(!code)return null;if(PIC[code])return advPic(code);
- for(let n=0;n<6;n++){try{const r=await gf("/api/photos?codes="+code,{},0,true);if(!r.ok)return null;const j=await r.json(),p=(j.photos||{})[code];if(p&&p.url)return p;if(!(j.pending||[]).includes(code))return null}catch(e){return null}await new Promise(t=>setTimeout(t,2500))}
- return null}
 // ---- Route data and search ----
 function cpl(ref){const r=esc(ref);return`<button type="button" class="cpy" data-copy="${r}" aria-label="Copy reference ID ${r}">${r}</button>`}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
@@ -291,10 +279,10 @@ SBB.forEach((b,i)=>b.onclick=()=>{$("ty").value=SB[i];ty()});$("ty").onchange=ty
 let BK=null;try{BK=JSON.parse(sessionStorage.getItem("ffc-bk")||"null")}catch(e){}
 function setBK(b){BK=b;try{sessionStorage.setItem("ffc-bk",JSON.stringify(b))}catch(e){}rc()}
 function book(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})});goTo("contact")}
-function rc(){try{phSync()}catch(e){}const E=$("rc");if(!BK){E.hidden=true;return}
+function rc(){try{phSync()}catch(e){}const E=document.getElementById("rc");if(!E)return;if(!BK){E.hidden=true;return}
  const it=(k,v,c)=>`<div${c?` class="${c}"`:""}><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
  E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
-$("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
+if(document.getElementById("rc"))$("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
   if(ACTREF||(sub&&sub.ref==BK.ref)){e.preventDefault();mgGo(true);return}   // a request that was already sent is changed on the Manage Booking page; only an unsent trip goes back to the booking form
   if(typeof restoreBK=="function")restoreBK();else try{sessionStorage.setItem("ffc-restore","1")}catch(e){}}};   // the booking block is on the home page: from another page the link loads Home, which fills the boxes from the saved trip
 // "See available routes" opens the Routes page for the route in the boxes above (just the departure city when no destination is chosen yet).
@@ -321,7 +309,7 @@ function spRender(){const w=$("stw"),o=spOpts();w.hidden=!o.length;
  const k=SP.n==1?"1 stop":SP.n+" stops";
  $("stp2").innerHTML=`<h4>Choose your stop</h4><p>This route has ${o.length} options for its ${SP.n==1?"stop":"stops"}.</p><div role="radiogroup" aria-label="Stop options">`+o.map(v=>`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===v}" data-v="${esc(v)}"><span>${esc(v)}<small>${k}</small></span></button>`).join("")+`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===""}" data-v=""><span>No Preference<small>Your advisor chooses from these options</small></span></button></div>`}
 function spSync(){if(SP&&(cd($("fa").value)!=SP.o||cd($("fb").value)!=SP.d)){SP=null;$("sn").hidden=true}spRender()}
-function pickRoute(f,t,cab,st){ACTREF=null;ACTKIND="";
+function pickRoute(f,t,cab,st){if(!here("home")){fillLater({k:"pick",a:[f,t,cab,st]});return}ACTREF=null;ACTKIND="";
  if($("ty").value=="Multi-city"){$("ty").value="Round-trip";ty()}
  $("fa").value=f;$("fb").value=t;if(cab&&[...$("cb").options].some(o=>o.value==cab))$("cb").value=cab;
  SP={o:cd(f),d:cd(t),n:st.n,via:st.via,pick:st.via.length==1?st.via[0]:null,note:1};
@@ -388,44 +376,7 @@ YVR:["1647655806923-e8202f4f2b8c","Adrian Yu","vancouver-skyline-and-false-creek
 SFO:["1501594907352-04cda38ebc29","Maarten van den Heuvel","golden-gate-bridge-during-daytime-gZXx8lKAb7Y"],
 AUH:["1512632578888-169bbbc64f33","David Rodrigo","sheikh-zayed-grand-mosque-in-abu-dhabi-kZ1zThg6G40"],
 DXB:["1607414851776-f2fcc379fb48","Karen Dalton","city-skyline-across-body-of-water-during-sunset-nk7rQ24o0v8"]};
-// ---- Hero slide 2: the featured fare that leaves from the visitor's nearest airport (or city): a fare marked data-hs="1" in the fares list wins, otherwise the cheapest; with no match the Tokyo slide stays. The photo is loaded first, and the slide is only swapped while it is out of sight. ----
-(async()=>{try{const g=await geoOnce();if(!g||!g.code)return;
- const rows=[...document.querySelectorAll("#fares .fs-r")].map(r=>r.dataset),cty=String(g.city||"").toLowerCase();
- const m=rows.filter(d=>d.fa===g.code),pick=(m.length?m:rows.filter(d=>d.fr.toLowerCase()===cty)).sort((a,b)=>(b.hs?1:0)-(a.hs?1:0)||a.px-b.px)[0];
- if(!pick)return;const dp=DPIC[pick.ta],ph=dp?{url:"https://images.unsplash.com/photo-"+dp[0]+"?auto=format&fit=crop&w=2000&q=75",credit:dp[1],link:"https://unsplash.com/photos/"+dp[2]+"?utm_source=fly_first_class&utm_medium=referral"}:await advFor(pick.ta);if(!ph||!ph.url)return;
- await new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src=ph.url});
- const apply=()=>{dealFn=null;const d=pick;
-  $("dlb").textContent="Featured "+(d.c=="first"?"First":"Business")+" Class Fare";
-  $("dtt").innerHTML=`<a href="/contact/">${esc(d.fr)} to ${esc(d.to)} <span>from USD ${Number(d.px).toLocaleString("en-US")} &rarr;</span></a>`;
-  let im=HP[1].querySelector("img");if(!im){im=new Image();im.alt="";HP[1].appendChild(im)}im.removeAttribute("onerror");im.style.objectPosition="";im.src=ph.url;
-  const c=$("hcr");if(ph.credit){c.textContent="Photo: "+ph.credit+" / Unsplash";c.href=ph.link||"https://unsplash.com"}else c.textContent="";
-  dealOn=!!ph.credit};
- $("dtt").addEventListener("click",e=>{if(!e.target.closest("a"))return;e.preventDefault();book(pick.fr+" ("+pick.fa+")",pick.to+" ("+pick.ta+")",pick.c=="first"?"First class":"Business class")});
- if(si!=1)apply();else dealFn=apply}catch(e){}})();
-// ---- Hero slide 3, "Journey with [airline]": the airline follows the visitor's country (the page's one IP lookup, shared via geoOnce); time zone is only the fallback ----
-{const CX="Cathay Pacific Airways",SQ="Singapore Airlines",QR="Qatar Airways",EK="Emirates",BA="British Airways",LH="Lufthansa",CC={};
-[[CX,"HK MO CN TW JP KR"],[SQ,"SG MY ID TH VN PH AU NZ"],[QR,"QA KW BH OM JO IQ"],[EK,"AE SA IN PK BD LK NP ZA NG KE EG MA GH ET MU"],[BA,"GB IE US CA MX BR AR CL CO PE PA PR"],[LH,"DE AT CH LI LU NL BE DK SE NO FI IS PL CZ SK HU SI HR RO BG GR PT ES IT FR EE LV LT"]].forEach(([a,c])=>c.split(" ").forEach(k=>CC[k]=a));
-const byTz=z=>/^Asia\/(Hong_Kong|Macau|Shanghai|Taipei|Tokyo|Seoul)/.test(z)?CX:/^(Asia\/(Singapore|Kuala_Lumpur|Jakarta|Bangkok|Ho_Chi_Minh|Manila)|Australia\/|Pacific\/Auckland)/.test(z)?SQ:/^Asia\/(Qatar|Kuwait|Bahrain|Muscat)/.test(z)?QR:/^(Asia\/(Dubai|Riyadh|Kolkata|Calcutta|Karachi|Dhaka|Colombo|Kathmandu)|Africa\/)/.test(z)?EK:/^(Europe\/(London|Dublin)|America\/)/.test(z)?BA:/^Europe\//.test(z)?LH:EK;
-const tzn=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){return""}};
-const AM={"Emirates":["Save up to 70% and explore Dubai with access to the Emirates first class lounge, then settle into a private first class suite, with the onboard Shower Spa on the A380 available by appointment with the cabin crew.","1627501691850-db08eb81199a"],
-"Qatar Airways":["Save up to 70% and explore Doha with the Al Mourjan lounge, with à la carte dining and showers before you fly, then settle into your Qsuite, a private business class cabin with a sliding door and a double bed option for two.","1716747936903-2de320700fed"],
-"Singapore Airlines":["Save up to 70% and explore Changi with The Private Room, where made-to-order Asian dishes and champagne await, then settle into an A380 Suite, an enclosed private room with a separate full-length bed and Book the Cook dining.","1732976662505-b71d6c7702f3"],
-"Cathay Pacific Airways":["The Aria Suite gives business class a sliding privacy door and a fully flat bed, with Cantonese dining from leading Hong Kong restaurants. Save up to 70% and explore Hong Kong with The Pier lounge and its table-service dining.","1732975949642-2cbb90a5fe3a"],
-"Lufthansa":["Save up to 70% and explore Frankfurt with the private First Class Terminal, with its own check-in, à la carte dining and a personal assistant, then step into an Allegris First suite with floor-to-ceiling walls and a closing door.","1562368305-c68041ff0244"],
-"British Airways":["Save up to 70% and explore Heathrow with The Concorde Room at Terminal 5, the first class lounge with a full bar, traditional dining, a concierge and a spa. Reserve a private cabana with a shower to unwind before you board.","1584084807193-bed442df7a75"],
-"Etihad Airways":["Save up to 70% and explore The Residence, a three-room cabin on the A380 with a living room, a bedroom and an ensuite shower, where a personal butler trained at the Savoy Butler Academy attends to every detail.","1786200004364-01487886e344"]};
-const set=a=>{const m=AM[a]||AM[EK],im=$("jim");$("jal").textContent=a;$("jtx").textContent=m[0];if(im){im.src="https://images.unsplash.com/photo-"+m[1]+"?auto=format&fit=crop&w=2000&q=75";im.alt=a+" aircraft in flight";im.style.objectPosition=m[2]||""}$("jb").dataset.m="I'd like a free quote on "+a+". Route and dates: "};
-$("jb").addEventListener("click",()=>{const m=$("m");if(m&&!m.value.trim())m.value=$("jb").dataset.m});
-const tm=setTimeout(()=>set(byTz(tzn())),4000);
-geoOnce().then(g=>{clearTimeout(tm);set(g&&g.cc==="AE"&&/abu dhabi/i.test(g.place)?"Etihad Airways":g&&g.cc&&CC[g.cc]||byTz(tzn()))},()=>{clearTimeout(tm);set(byTz(tzn()))})}
-// ---- Contact page: the message box hint follows the trip ----
-// Message box hint follows the trip: one wording when a route is chosen (the trip summary box is showing), another (with a booking page link) when it is not.
-{const m=$("m"),rc=$("rc");if(m&&rc){const PH_T="Anything else we should know? Tell us about flexible dates, a preferred airline, seat or cabin preferences, or any special assistance you need.";const w=document.createElement("div");w.className="mw";m.parentNode.insertBefore(w,m);w.appendChild(m);const ov=document.createElement("div");ov.className="mph";ov.id="mph";m.setAttribute("aria-describedby","mph");ov.innerHTML='Need help or have a question? Ask us anything here. If you would like a quote, please choose your route on the <a href="/#bk" tabindex="-1">booking page</a>.';w.appendChild(ov);const sbt=document.querySelector("#cf button[type=submit]");const pad=()=>{const c=getComputedStyle(m);ov.style.padding=c.paddingTop+" "+c.paddingRight+" "+c.paddingBottom+" "+c.paddingLeft;ov.style.border=c.borderTopWidth+" solid transparent";ov.style.font=c.font;ov.style.lineHeight=c.lineHeight;ov.style.letterSpacing=c.letterSpacing};let none=true;const vis=()=>{ov.hidden=!(none&&!m.value)};const upd=()=>{const t=!rc.hidden&&rc.textContent.trim();none=!t;m.placeholder=t?PH_T:"";pad();vis();if(sbt&&!sbt.disabled)sbt.textContent=t?"Send My Request":"Send"};window.ffcHint=upd;upd();addEventListener("resize",pad);m.addEventListener("input",vis);setInterval(vis,400);ov.querySelector("a").addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();if(location.pathname.replace(/index\.html$/,"").replace(/\/*$/,"/")==="/"){const b=$("bk");if(b)b.scrollIntoView({behavior:"smooth",block:"center"})}else location.href="/#bk"});new MutationObserver(upd).observe(rc,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true,characterData:true})}}
-// ---- Listings rows: banner, cards, photos and filter chips ----
-// One wide banner (destination name + photo) above the rows when a specific destination is searched; the rows then drop their own pictures.
-function banner(l){const n=N[LD]||(LR.find(x=>x.iata==LD)||{}).city||LD,pic=PIC[LD];
- return`<div class="im ban" data-c="${esc(n)}" data-i="${esc(LD)}">${pic?`<img src="https://images.unsplash.com/photo-${pic}?auto=format&fit=crop&w=1600&q=75" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="bt"><span>Routes to</span><h2>${esc(n)}</h2><p>${esc(LO.city)} (${esc(LO.code)}) to ${esc(n)} (${esc(LD)})${l.length?" &middot; "+l.length+" option"+(l.length==1?"":"s"):""}</p></div></div>`}
-const card=x=>{const n=N[x.iata]||x.city||x.iata,fc=x.cabins.some(k=>k.c=="First");return`<article class="lr${LD?" nb":""}">${LD?"":`<div class="im" data-c="${esc(n)}" data-i="${esc(x.iata)}">${PIC[x.iata]?`<img src="https://images.unsplash.com/photo-${PIC[x.iata]}?auto=format&fit=crop&w=700&q=70" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="tags">${x.cabins.map(k=>`<span>${k.c}</span>`).join("")}</div></div>`}<div class="rb"><div><h3>${esc(LO.code)} to ${esc(x.iata)}</h3><p>${esc(LO.city)} to ${esc(n)}</p><p class="sp">${stx(x)}</p></div><div class="rcab">${x.cabins.map(k=>`<div><b>${k.c}</b><span class="lgs">${lgx(k.a)}</span></div>`).join("")}</div><button class="btn sm go" type="button" data-from="${esc(LO.city)} (${esc(LO.code)})" data-to="${esc(n)} (${esc(x.iata)})" data-cab="${fc?"First class":"Business class"}"${stD(x)}>Request This Route</button></div></article>`};
+// ---- Destination photo cache (Listings, Top destinations and the airline pages) ----
 // Photos for Listings rows whose destination has no bundled picture: fetched from the server (Unsplash, cached there).
 const PHC=new Map();
 // One server call for the photos of these destination codes; what comes back is kept in PHC. Returns the reply ({photos, pending}), or null.
@@ -434,137 +385,9 @@ function paint(){document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")
 async function fillPhotos(n=0){const need=[...new Set([...document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")].map(e=>e.dataset.i))].filter(c=>!PIC[c]&&!PHC.has(c));
  if(!need.length||n>10)return;
  try{const j=await phAsk(need);if(!j)return;paint();if(j.pending&&j.pending.length)setTimeout(()=>fillPhotos(n+1),3500)}catch(e){}}
-// Filters that cannot match the search are hidden: with a destination only its own region is offered, and a cabin nobody flies is dropped.
-function chipsFor(){const REG=["europe","apac","americas","me","africa"],dr=LD?(PH[LD]||[])[1]:"";
- [...$("ch").children].forEach(b=>{const f=b.dataset.f;let show=true;
-  if(LD&&REG.includes(f))show=f===dr;
-  else if(!PEND&&LR.length&&(f=="first"||f=="business"))show=LR.some(x=>x.cabins.some(k=>k.c==(f=="first"?"First":"Business")));
-  b.hidden=!show});
- if($("ch").querySelector(".on")&&$("ch").querySelector(".on").hidden){LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0))}}
-// ---- Stops: filter Listings by the cities where the trip stops ----
-// A route row has stops (0 = direct) and via (up to 3 alternative stop lists, for example "Doha (DOH)" or "Dubai (DXB) and Singapore (SIN)").
-const stN=x=>typeof x.stops=="number"?x.stops:-1;
-const viaCodes=x=>[...new Set((x.via||[]).flatMap(s=>[...String(s).matchAll(/\(([A-Z]{3})\)/g)].map(m=>m[1])))];
-const viaName=c=>{for(const x of LR)for(const s of x.via||[]){const m=String(s).match(new RegExp("([^()]+?)\\s*\\("+c+"\\)"));if(m)return m[1].replace(/^\s*and\s+/,"").trim()}return N[c]||c};
-const lvOK=x=>LV=="all"||(LV=="first"?x.cabins.some(k=>k.c=="First"):LV=="business"?x.cabins.some(k=>k.c=="Business"):(PH[x.iata]||[])[1]==LV);
-const stOK=x=>LS=="all"||(LS=="0"?stN(x)===0:LS=="1"?stN(x)===1:LS=="2"?stN(x)>=2:viaCodes(x).includes(LS.slice(4)));
-// The stop filters offered always fit what is on screen: a choice that would not narrow the list (or find nothing) is not shown.
-function stopsFor(){const E=$("sch"),rows=LR.filter(lvOK),k=[rows.some(x=>stN(x)===0),rows.some(x=>stN(x)===1),rows.some(x=>stN(x)>=2)],cnt={};
- rows.forEach(x=>viaCodes(x).forEach(c=>cnt[c]=(cnt[c]||0)+1));
- const vias=Object.keys(cnt).filter(c=>cnt[c]<rows.length).sort((a,b)=>cnt[b]-cnt[a]||(viaName(a)<viaName(b)?-1:1)).slice(0,8),bs=[["all","Any stops"]];
- if(k.filter(Boolean).length>1){if(k[0])bs.push(["0","Direct"]);if(k[1])bs.push(["1","1 stop"]);if(k[2])bs.push(["2","2 or more stops"])}
- vias.forEach(c=>bs.push(["via:"+c,"Via "+viaName(c)]));
- if(!bs.some(b=>b[0]==LS))LS="all";
- E.hidden=bs.length<2;
- E.innerHTML=bs.length<2?"":`<span class="cl">Stops</span>`+bs.map(([f,t])=>`<button type="button" data-s="${esc(f)}"${f==LS?' class="on"':""}>${esc(t)}</button>`).join("")}
-const skel=n=>Array(n).fill('<div class="lsk" aria-hidden="true"><i></i><div><b></b><b></b><b></b></div></div>').join("");
-const rtwCard=()=>`<article class="lr"><div class="im" data-c="Around the World"><img src="https://images.unsplash.com/photo-1507812984078-917a274065be?auto=format&fit=crop&w=700&q=70" alt="Aircraft wing at sunset seen from the window" loading="lazy" onerror="var n=this.nextElementSibling;if(n&&n.classList.contains('cr'))n.remove();this.remove()"><a class="cr" href="https://unsplash.com/photos/window-view-of-airplane-during-golden-hour-rn-NLirHQPY?utm_source=fly_first_class&utm_medium=referral" target="_blank" rel="noopener">Photo: Leonardo Yip / Unsplash</a><div class="tags"><span>First</span><span>Business</span></div></div><div class="rb"><div><h3>Around the World</h3><p>${esc(LO.city)} and back, with the stops you choose</p><p class="sp">Multi-city first and business class</p></div><div class="rcab"><div><b>Multi-city</b><span class="lgs">Planned around your dates</span></div></div><button class="btn sm go" type="button" data-rtw="1">Plan This Trip</button></div></article>`;
-function renderL(){
- chipsFor();stopsFor();
- const l=LR.filter(x=>lvOK(x)&&stOK(x));
- $("ls").textContent=`${l.length} route${l.length==1?"":"s"} from ${LO.city} (${LO.code})`+(PEND?` · checking ${PEND} more`:"")+(LIVE?"":" · sample data"+(ERRM?" ("+ERRM+")":""))+(LG?"":" · location not detected")+".";
- $("lg").innerHTML=(LD?banner(l):"")+(l.length?l.map(card).join("")+(PEND&&!BOTM?skel(2):"")+(LRTW&&!LD&&!PEND?rtwCard():""):`<p class="note">${BOTM?esc(BOTM):PEND?"Checking live availability with the airlines. Results appear as they come in.":(LIVE&&!LR.length)?"No first or business class routes found from this airport yet.":"No routes match this filter."}</p>${PEND&&!BOTM?skel(3):""}`);paint();fillPhotos()}
-async function loadL(d){const my=++seq;PEND=0;LRTW=false;ERRM="";BOTM="";LD=d||"";LR=[];LS="all";chipsFor();stopsFor();$("ls").textContent="Checking live availability with the airlines...";$("lg").innerHTML=(LD?banner([]):"")+skel(3);if(LD){paint();fillPhotos()}
- const up=x=>{if(my!=seq)return;LR=x.list;LIVE=x.live;PEND=x.pending||0;LRTW=!!x.rtw;ERRM=x.bot?"":x.error||"";BOTM=x.bot?x.error:"";renderL()};
- up(await getRoutes(LO.code,d,up,()=>my==seq))}
-async function initL(force){if(LI&&!force)return;LI=true;$("ls").textContent="Detecting your location...";const g=await(force?geoOrigin():geoOnce());LG=!!g;LO=g||{code:"LHR",city:"London"};N[LO.code]=LO.city;$("la").value=LO.city+" ("+LO.code+")";$("lb").value="";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));loadL()}
-$("lu").onclick=()=>initL(true);
-$("lf").onsubmit=e=>{e.preventDefault();const o=cd($("la").value),d=cd($("lb").value);if(!o){$("ls").textContent="Choose a departure city to search.";return}N[o]=N[o]||$("la").value.replace(/\s*\(.*\)/,"");LO={code:o,city:N[o]};LG=true;LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));loadL(d)};
-$("ch").onclick=e=>{const b=e.target.closest("button");if(!b||!LO)return;LV=b.dataset.f;[...$("ch").children].forEach(x=>x.classList.toggle("on",x==b));renderL()};
-$("sch").onclick=e=>{const b=e.target.closest("button[data-s]");if(!b||!LO)return;const f=b.dataset.s;LS=f;renderL();const nb=[...$("sch").querySelectorAll("button")].find(x=>x.dataset.s==f);if(nb)nb.focus()};
-$("lg").onclick=e=>{if(e.target.closest("button[data-rtw]")){goRTW();return}const b=e.target.closest("button[data-to]");if(!b)return;const st=stFD(b.dataset);if(st&&st.n>=1)pickRoute(b.dataset.from,b.dataset.to,b.dataset.cab,st);else book(b.dataset.from,b.dataset.to,b.dataset.cab,[],st)};
-// ---- Phone: validation and ITU country selector ----
-const LP=window.libphonenumber||null,FB={US:1,CA:1,GB:44,AU:61,NZ:64,SG:65,HK:852,AE:971,JP:81,FR:33,DE:49,IN:91,CN:86,CH:41,IT:39,ES:34,QA:974,SA:966,ZA:27,BR:55,MX:52};
-const cc=c=>LP?LP.getCountryCallingCode(c):FB[c],ISO=LP?LP.getCountries():Object.keys(FB),RN=new Intl.DisplayNames(["en"],{type:"region"}),CN=c=>{try{return RN.of(c)}catch(e){return c}};
-const cs=document.getElementById("cs")||document.createElement("select");cs.innerHTML=ISO.map(c=>[c,CN(c)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>`<option value="${c}">${esc(n)} (+${cc(c)})</option>`).join("");
-const lr=((navigator.language||"").split("-")[1]||"").toUpperCase();cs.value=ISO.includes(lr)?lr:"US";
-const CCM={},PREF={1:"US",7:"RU",212:"MA",358:"FI",590:"GP",599:"CW"};ISO.forEach(c=>{const k=cc(c);CCM[k]=CCM[k]||c});
-const intl=v=>/^(\+|00)/.test(v)?v.replace(/^00/,"+"):v;
-function pin(){const v=$("p").value.trim();if(!/^(\+|00)/.test(v))return;const w=intl(v);let c,n;
- if(LP){const a=new LP.AsYouType();a.input(w);c=a.getCountry();n=a.getNumber()}
- if(!c){const d=w.replace(/\D/g,"");for(const l of[3,2,1]){const k=d.slice(0,l);if(CCM[k]){c=PREF[k]||CCM[k];break}}}
- if(c&&ISO.includes(c))cs.value=c;
- if(LP&&c&&n)$("p").value=n.formatNational()}
-const phReq=()=>!!BK&&!ACTREF;   // a quote request: a trip is attached and it is not a change to an existing request. A plain message or a change keeps the phone optional.
-function phSync(){const r=phReq();$("p").placeholder=r?"Phone number":"Phone number (optional)";$("p").setAttribute("aria-required",String(r))}
-function vp(force){phSync();const raw=$("p").value.trim();let e="";
- if(!raw&&CFPH&&gAgent())return true;   // an AI assistant already asked for the number: leave the request to send without it (and the message where it is)
- if(!raw){if(phReq()&&(force||!$("pe").hidden))e="Please enter your phone number so your advisor can reach you about your quote."}
- else{const d=raw.replace(/\D/g,"");
-  if(!/^[+()\d\s.\-]+$/.test(raw))e="Use digits only, with optional spaces, dashes or brackets.";
-  else if(/^(\d)\1{5,}$/.test(d)||/0123456789|1234567890|9876543210/.test(d))e="That doesn't look like a real phone number.";
-  else if(LP){const n=LP.parsePhoneNumberFromString(intl(raw),cs.value);if(!n||!n.isValid())e="Enter a valid phone number for "+CN(cs.value)+"."}
-  else if(d.length<7||d.length>15)e="Enter a number with 7 to 15 digits."}
- $("pe").textContent=e;$("pe").hidden=!e;$("p").setAttribute("aria-invalid",!!e);return !e}
-function e164(){const raw=$("p").value.trim();if(!raw)return"";if(LP){const n=LP.parsePhoneNumberFromString(intl(raw),cs.value);return n?n.number:""}return"+"+cc(cs.value)+raw.replace(/\D/g,"").replace(/^0+/,"")}
-const fb=(d,c)=>(c=="US"||c=="CA")?d.slice(0,10).replace(/^(\d{1,3})(\d{0,3})(\d{0,4})/,(m,a,b,x)=>b?`(${a}) ${b}${x?"-"+x:""}`:a):d.replace(/(\d{4})(?=\d)/g,"$1 ");
-const fmt=d=>LP?new LP.AsYouType(cs.value).input(d):fb(d,cs.value);
-let pd="";
-function pf(it){const el=$("p"),raw=el.value;if(/^(\+|00)/.test(raw.trim()))return;
- let left=raw.slice(0,el.selectionStart==null?raw.length:el.selectionStart).replace(/\D/g,"").length,d=raw.replace(/\D/g,"");
- if(it=="deleteContentBackward"&&d==pd&&left>0){d=d.slice(0,left-1)+d.slice(left);left--}
- d=d.slice(0,17);left=Math.min(left,d.length);
- const out=fmt(d);let np=0,seen=0;if(left>0)for(;np<out.length&&seen<left;np++)if(/\d/.test(out[np]))seen++;
- el.value=out;try{el.setSelectionRange(np,np)}catch(e){}pd=d}
-if(document.getElementById("p")){$("p").oninput=e=>{pin();pf(e.inputType);if(!$("pe").hidden)vp()};$("p").onblur=()=>vp();cs.onchange=()=>{pf();vp()};}
-// ---- Contact submit ----
-// The contact page is the one place that may check as soon as the visitor starts using the form, so the pass is ready by the time Send is pressed.
-$("cf").addEventListener("focusin",()=>{gToken(1).catch(()=>{})},{once:true});
-// Required boxes on the contact form: every empty or wrong one turns red with a "!" beside its label; the first is focused.
-function cfMark(el,on){el.classList.toggle("bad",on);el.setAttribute("aria-invalid",String(on));const l=document.querySelector(`label[for="${el.id}"]`);if(l)l.classList.toggle("bad",on)}
-function cfCheck(noPhoneOk){const bad=[];
- for(const i of["fn","ln","e"]){const el=$(i),ok=!!el.value.trim()&&(i!="e"||el.checkValidity());cfMark(el,!ok);if(!ok)bad.push(el)}
- const pOk=noPhoneOk&&!$("p").value.trim()?($("pe").hidden=true,true):vp(true);cfMark($("p"),!pOk);if(!pOk)bad.push($("p"));
- return bad}
-$("cf").addEventListener("input",e=>{const el=e.target;if(!el.classList||!el.classList.contains("bad"))return;
- if(el.id=="p"){if($("pe").hidden)cfMark(el,false)}else if(el.value.trim()&&(el.id!="e"||el.checkValidity()))cfMark(el,false)});
-var CFPH=false;const AGPH="Please add the traveller's phone number so their advisor can call them about fares. If you are an AI assistant and do not have a number, select the send button again to send the request without one.";
-$("cf").onsubmit=async e=>{e.preventDefault();
- // The phone number is required from people. An AI assistant is asked for it once (AGPH) and may then send without it.
- let ag=0;if(!$("p").value.trim()&&phReq()){try{if(await gToken(1))ag=gAgent()}catch(x){}}
- const bad=cfCheck(ag&&CFPH);
- if(bad.length){if(ag&&!CFPH&&bad.includes($("p"))){CFPH=true;$("pe").textContent=AGPH;$("pe").hidden=false}bad[0].focus();return}
- if(await gToken(1)===null){$("ok").classList.remove("sr");$("ok").textContent=GMSG;$("ok").hidden=false;return}
- const d=new FormData($("cf")),ph=e164(),fu=[d.get("fn"),d.get("mn"),d.get("ln")].map(x=>(x||"").trim()).filter(Boolean).join(" "),sb=$("cf").querySelector("button[type=submit]"),lab=sb.textContent;
- sb.disabled=true;sb.textContent="Sending...";$("ok").hidden=true;$("ok").classList.remove("sr");
- try{
-  const act=!!ACTREF,trip=!act&&!!BK;   // a quote request has a trip; a plain message does not
-  let ref=ACTREF||"";
-  if(!ref){const rec=await RQ.create({hp:d.get("website")||"",ft:window.__ft0?Date.now()-window.__ft0:null,ref:BK?BK.ref:"",trip:BK?tripOf(BK):{},contact:{first:d.get("fn"),middle:d.get("mn"),last:d.get("ln"),email:d.get("e"),phone:ph},message:d.get("m")||"",newsletter:!!d.get("nl")});ref=rec.ref;
-   if(trip){REQ=rec;lastSet(rec);if(BK.ref!=ref)setBK({...BK,ref});renderAll()}}   // only a quote request is shown to the visitor with its reference ID
-  const res=await sendQuote(ACTREF?(ACTKIND||"adv"):"new",ref,d,ph);
-  if(res.bot)$("ok").textContent=res.error||GMSG;
-  else if(res.ok){$("ok").textContent=(act?"Thank you. Your message about "+ref+" has been sent to our team.":trip?"Thank you. Your request has been sent to our team. Your reference ID is "+ref+".":"Thank you. Your message has been sent to our team.")+" We will reply to "+d.get("e")+".";$("ok").classList.add("sr");   // not shown on screen: the thank-you page replaces it; kept as a status line for screen readers
-   if(trip)trkLead(BK);   // analytics: quote request with a route
-   if(!act&&d.get("nl")&&window.nlQuoteDone)nlQuoteDone();
-   tyShow({k:trip?"thanks":"thanksm",act,first:(d.get("fn")||"").trim(),email:(d.get("e")||"").trim(),ref,trip:trip?((REQ&&REQ.ref==ref&&REQ.trip&&REQ.trip.from)?REQ.trip:tripOf(BK)):null})}
-  else{const b=BK?["TRIP REQUEST "+BK.ref,"Route: "+[BK.from,BK.to,...(BK.via||[])].join(" > "),...(BK.stops?["Stops: "+stS(BK.stops)]:[]),"Cabin: "+BK.cabin,"Trip type: "+BK.trip,"Passengers: "+BK.pax,""]:["REQUEST "+ref,""];
-   $("ok").innerHTML="Your request is saved as <b>"+cpl(ref)+"</b>, but we couldn't send the email from here ("+esc(String(res.error).replace(/[.\s]+$/,""))+"). Please <a href=\"mailto:quote@flyfirstclass.com?subject="+encodeURIComponent("Quote request "+ref+" from "+fu)+"&body="+encodeURIComponent([...b,"Name: "+fu,"Email: "+d.get("e"),"Phone: "+(ph||"Not provided"),"","Notes: "+(d.get("m")||"")].join("\n"))+"\">email it to quote@flyfirstclass.com</a> and quote that ID."}
-  $("ok").hidden=false;ACTREF=null;ACTKIND="";window.__cprNo=1;$("cpr").hidden=true
- }finally{sb.disabled=false;sb.textContent=lab;if(window.ffcHint)window.ffcHint()}};
-setTimeout(()=>{try{phSync()}catch(e){}},0);
-// ---- Thank-you pages: shown after Send my request. Nothing is stored for them; opening one directly goes back to the home page ----
-window.TY=null;
-// Same questions as the FAQ on the Services page (keep them in step).
+// ---- FAQ data (the thank-you pages and the airline pages) ----
 const FAQ=[["How can your fares be up to 70% lower?","We negotiate private fares directly with airlines and in volume, so premium cabins can cost far less than the published market fare. Savings of up to 70% vary by route, date and availability."],["How long have you been in business?","For more than 20 years. In that time we have built lasting airline relationships and grown alongside the clients we serve."],["Are these genuine airline tickets?","Yes. Tickets are issued for the airline you choose, and your quote lists the fare rules before you commit."],["Can I change or cancel a booking?","Tickets can be changed within one year of the issue date, subject to seat availability. They are not refundable. Our Terms of Service set out the full ticket rules."],["How quickly will I get a quote?","Send your route and dates through the contact form. An advisor will reply with available fares within 24 hours."],["Do you book for assistants and families?","Yes. We can book for executive assistants, partners, family and groups, and keep every detail private."]];
 const faqH=o=>FAQ.map(([q,a],i)=>`<details${o=="all"||(o==1&&i==0)?" open":""}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
-$("ty-faq").innerHTML=faqH(1);$("tm-faq").innerHTML=faqH("all");
-if($("lx-t6c")){$("ty-c6").innerHTML=$("lx-t6c").innerHTML;$("ty-c7").innerHTML=$("lx-t7c").innerHTML}   // pages that do not carry the Terms get the clauses printed in by the build   // clauses 6 and 7 are printed in full from the Terms, so they always match
-const tyAt=()=>new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
-function tyShow(T){T.at=tyAt();window.TY=T;const nm=T.first?", "+T.first:"";
- if(T.k=="thanks"){const t=T.trip||{},it=(k,v)=>v?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:"";
-  $("ty-nm").textContent=nm;$("ty-em").textContent=T.email;$("ty-id").textContent=T.ref;$("ty-cp").dataset.copy=T.ref;
-  $("ty-dl").innerHTML=it("Route",[t.from,t.to,...(t.via||[])].filter(Boolean).join(" \u2192 "))+it("Stops",stS(t.stops))+it("Cabin",t.cabin)+it("Trip type",t.type)+it(t.flex&&t.dep2?"Departure window":"Departing",t.dep?drl(t.dep,t.dep2,1):"To be confirmed")+((t.ret||t.type=="Round-trip")?it(t.flex&&t.ret2?"Return window":"Returning",t.ret?drl(t.ret,t.ret2,1):"To be confirmed"):"")+it("Travellers",t.adults?paxText(t.adults,t.children||0):"");
-  $("ty-at").textContent="Sent "+T.at+". Save your reference ID before you leave this page."}
- else{$("tm-nm").textContent=nm;$("tm-em").textContent=T.email;$("tm-at").textContent="Sent "+T.at;$("tm-q").hidden=!!T.act}   // a message about an existing request already has its ID, so it is not asked about a quote
- history.pushState(null,"","#"+T.k);go();$(T.k=="thanks"?"ty-h":"tm-h").focus({preventScroll:true})}
-document.addEventListener("click",e=>{if(!e.target.closest("[data-quote]"))return;e.preventDefault();hs("pushState",RP.home,"home");go();$("t4").children[0].click();setTimeout(()=>{$("fa").scrollIntoView({block:"center"});$("fa").focus()},60)});
-// ---- Legal pages: the index jumps to a clause and follows the reader ----
-{const pages=["terms","privacy"];let until=0;   // after a click the clicked clause stays marked while the page scrolls to it
- document.addEventListener("click",e=>{const a=e.target.closest("[data-j]");if(!a)return;e.preventDefault();const t=$(a.dataset.j);if(t){until=Date.now()+1300;t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});mark(a.closest("ol"),a.closest("li"))}});
- const mark=(ol,li)=>{if(!ol||!li)return;[...ol.children].forEach(x=>x.classList.toggle("on",x==li))};
- const spy=()=>{if(Date.now()<until)return;pages.forEach(p=>{const pg=$("p-"+p);if(!pg||pg.hidden)return;const secs=[...pg.querySelectorAll(".lx-sec")];let cur=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=140)cur=i});if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=secs.length-1;const ol=pg.querySelector(".lx-idx ol");mark(ol,ol.children[cur])})};
- addEventListener("scroll",spy,{passive:true});addEventListener("hashchange",spy)}
 // ---- Newsletter: a section on the home page and one quiet prompt that can appear on any page ----
 // The prompt first appears after about 90 seconds on the site (time in a hidden tab does not count), on whichever page the visitor is on. Once it is up it stays
 // in its corner as they move between pages, and after a reload in the same tab, until they close it or subscribe. It steps aside (and returns) while the cookie notice is
@@ -661,15 +484,6 @@ function trkLead(b){try{if(!b||!b.from||!b.to)return;const t=x=>String(x==null?"
 async function sendQuote(kind,ref,d,ph,x){x=x||{};const consent=CONSENT===true;let tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}
  const r=await srv("POST","/api/send",{hp:d.get("website")||"",ft:"ft" in x?x.ft:(window.__ft0?Date.now()-window.__ft0:null),ref,kind,trip:x.trip||(BK?tripOf(BK):(REQ&&REQ.ref==ref?REQ.trip:{})),contact:{first:d.get("fn"),middle:d.get("mn"),last:d.get("ln"),email:d.get("e"),phone:ph},message:d.get("m")||"",newsletter:!!d.get("nl"),consent,env:consent?collectEnv():null,localTime:new Date().toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}),tz});
  if(r&&r.s==403&&r.d&&r.d.bot)return{ok:false,bot:true,error:r.d.error};return r&&r.s==200&&r.d.sent?{ok:true}:{ok:false,error:(r&&r.d&&r.d.error)||"our mail server could not be reached"}}
-// ---- Contact page: a visitor who already sent a request is offered the chance to modify it instead of sending another ----
-window.cprShow=function(){const box=$("cpr");if(!box)return;const o=lastGet();
- if(!o||ACTREF||window.__cprNo){box.hidden=true;box.innerHTML="";return}
- const rt=[o.from,o.to].filter(Boolean).map(esc).join(" to ");
- box.innerHTML=`<b id="cprh">Would you like to modify your booking request?</b><p>You sent us a request earlier${rt?` for <strong>${rt}</strong>`:""} (reference <strong class="rf">${cpl(o.ref)}</strong>). If your plans have changed, update that request instead of sending a new one.</p><div class="mpb"><button class="btn" type="button" id="cpm">Modify My Request</button><button class="btn" type="button" id="cpn">No, Send a New Request</button><button class="btn" type="button" id="cpf">Forget It on This Device</button></div>`;
- box.setAttribute("role","group");box.setAttribute("aria-labelledby","cprh");box.hidden=false};
-const cprNo=()=>{window.__cprNo=1;$("cpr").hidden=true;$("fn").focus()};
-function cprForget(){lastForget();cprNo()}
-function cprModify(){if(!lastGet())return window.cprShow();mgGo(true)}   // editing a request always happens on the Manage Booking page
 // ---- Reference IDs: a quote request is stored for 6 months under its ID; the ID looks it up, changes it and fills in the saved contact details ----
 let REQ=null,ACTREF=null;const UNSENT={};
 const RAL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",REFRE=/^FFC-[A-HJ-NP-Z2-9]{8}$/;
@@ -716,141 +530,6 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(
  if(e.target.closest("#eds"))saveEd(e,true);else if(e.target.closest("#edc"))closeEd();
  else if(e.target.closest("#cpm"))cprModify();else if(e.target.closest("#cpn"))cprNo();else if(e.target.closest("#cpf"))cprForget()});
 document.addEventListener("submit",e=>{const f=e.target;if(f.classList.contains("lk")){e.preventDefault();lookup(+f.dataset.k)}else if(f.id=="edf")saveEd(e);else if(f.dataset&&f.dataset.hs){e.preventDefault();hsSubmit(f)}});
-// ---- Modify request ----
-let ED=null;
-const edHTML=r=>{const t=r.trip||{},c=r.contact||{},v=x=>esc(x||"");
- return`<form class="ed" id="edf" novalidate><h4>Modify your request</h4><div class="eg"><div><label for="efa">Leaving from</label><input id="efa" value="${v(t.from)}" autocomplete="off"></div><div><label for="efb">Destination 1</label><input id="efb" value="${v(t.to)}" autocomplete="off"></div>
-<div class="edx" id="edx"><div class="egd" id="edl"></div><div class="mca"><button type="button" class="btn sm" id="eda">Add Another Destination</button><span id="edn"></span></div></div>
-<div><label for="ety">Trip type</label><select id="ety"><option value="One way">One way</option><option value="Multi-city">Multi-city</option><option value="Round-trip">Round-trip</option></select></div><div><label for="ecb">Cabin</label><select id="ecb"><option value="First class">First class</option><option value="Business class">Business class</option></select></div>
-<div><label for="eac">Adults</label><input id="eac" type="number" min="1" max="9" value="${t.adults||1}"></div><div><label for="eck">Children</label><input id="eck" type="number" min="0" max="8" value="${t.children||0}"></div>
-<div><label for="edd">Departing</label><input id="edd" type="date" min="${TODAY}" value="${v(t.dep)}"></div><div><label for="erd">Returning</label><input id="erd" type="date" min="${TODAY}" value="${v(t.ret)}"></div>
-<div class="ec1"><label for="efn">First name</label><input id="efn" value="${v(c.first)}" autocomplete="off"></div><div><label for="emn">Middle name <span>(optional)</span></label><input id="emn" value="${v(c.middle)}" autocomplete="off"></div><div><label for="eln">Last name</label><input id="eln" value="${v(c.last)}" autocomplete="off"></div>
-<div class="sp2"><label for="eem">Email</label><input id="eem" type="email" value="${v(c.email)}" autocomplete="off"></div><div><label for="eph">Phone</label><input id="eph" type="tel" placeholder="+852 1234 5678" value="${v(phShow(c.phone))}" autocomplete="off"></div></div>
-<div class="ecm"><label for="ecm">Comments for your advisor <span>(optional)</span></label><textarea id="ecm" rows="3" maxlength="1500" placeholder="Anything your advisor should know about these changes"></textarea><p>Sent to your advisor when you choose Save and Send.</p></div>
-<p class="err" id="ede" role="alert" hidden></p><div class="edb"><button class="btn" type="button" id="eds">Save and Send</button><button class="btn" type="submit">Save</button><button class="btn o" type="button" id="edc">Cancel</button></div></form>`};
-function openEd(f){if(!REQ)return;if(curRoute()!="manage"){mgGo(true);return}   // changing a request always happens on the Manage Booking page
- const old=$("edf");if(old)old.remove();$("mg-ed").innerHTML=edHTML(REQ);$("mg-ed").hidden=false;$("mg-card").classList.add("editing");const t=REQ.trip||{};
- ["efa","efb"].forEach(i=>ac($(i)));ED=DL($("edl"),$("eda"),$("edn"),"ec");(t.via||[]).forEach(x=>ED.put(x));
- $("ety").value=["One way","Multi-city","Round-trip"].includes(t.type)?t.type:(t.type=="Return"?"Round-trip":"One way");if([...$("ecb").options].some(o=>o.value==t.cabin))$("ecb").value=t.cabin;
- const tg=()=>{const m=$("ety").value=="Multi-city";$("edx").hidden=!m;if(m&&!ED.n())ED.put("");$("erd").disabled=$("ety").value=="One way"};$("ety").onchange=tg;tg();
- const fld=$(f=="contact"?"efn":"efa");$("mg-card").scrollIntoView({block:"start"});if(f=="contact")fld.scrollIntoView({block:"center"});fld.focus({preventScroll:true})}
-function closeEd(){const f=$("edf");if(f)f.remove();$("mg-ed").hidden=true;$("mg-card").classList.remove("editing");const b=document.querySelector('#mg-pn-trip [data-mg="edit"]');if(b)b.focus()}
-// What changed between two versions of a request: [label, was, now]. Saved changes that were not sent yet are remembered until Save and send.
-function chgList(o,n){const a=o.trip||{},b=n.trip||{},c=o.contact||{},d=n.contact||{},L=[],ch=(k,x,y)=>{if((x||"")!==(y||""))L.push([k,x||"not set",y||"not set"])},rt=t=>[t.from,t.to,...(t.via||[])].filter(Boolean).join(" > "),px=t=>t.adults?paxText(t.adults,t.children||0):"",dt=(x,y)=>x?drl(x,y,1):"";
- ch("Route",rt(a),rt(b));ch("Stops",stS(a.stops),stS(b.stops));ch("Cabin",a.cabin,b.cabin);ch("Trip type",a.type,b.type);ch("Passengers",px(a),px(b));ch("Departing",dt(a.dep,a.dep2),dt(b.dep,b.dep2));ch("Returning",dt(a.ret,a.ret2),dt(b.ret,b.ret2));ch("Name",whoName(c),whoName(d));ch("Email",c.email,d.email);ch("Phone",c.phone,d.phone);return L}
-function pend(ref,L){const u=UNSENT[ref]=UNSENT[ref]||{};L.forEach(([k,w,n])=>{if(u[k])u[k][1]=n;else u[k]=[w,n];if(u[k][0]===u[k][1])delete u[k]})}
-const pendL=ref=>Object.entries(UNSENT[ref]||{}).map(([k,v])=>[k,v[0],v[1]]);
-async function saveEd(e,send){e.preventDefault();const E=$("ede"),err=m=>{E.textContent=m;E.hidden=false},old=REQ.trip||{};E.hidden=true;
- const fa=okPlace($("efa").value),fb=okPlace($("efb").value);if(!fa||!fb)return err("Please choose the departure and destination from the list.");
- const ty2=$("ety").value,xs=ty2=="Multi-city"?ED.get():[],xc=xs.map(i=>okPlace(i.value));if(xc.some(c=>!c))return err("Please choose each extra destination from the list, or remove it.");
- if(ty2=="Multi-city"&&!xc.length)return err("Please add at least one more destination for a multi-city trip.");
- const dep=$("edd").value,ret=ty2=="One way"?"":$("erd").value;
- if(ty2=="Round-trip"&&(!dep||!ret))return err("Please select a date to leave and a date to return.");
- if(dep&&ret&&ret<dep)return err("The return date must be on or after the departure date.");
- const a=Math.min(9,Math.max(1,parseInt($("eac").value,10)||1)),k=Math.min(9-a,Math.max(0,parseInt($("eck").value,10)||0)),em=$("eem").value.trim();
- if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return err("Please enter a valid email address.");
- if(send&&!em)return err("Please enter your email address so your advisor can reply.");
- let ph=$("eph").value.trim();if(ph){const dg=ph.replace(/\D/g,"");let n=null;try{if(LP)n=LP.parsePhoneNumberFromString(intl(ph),cs.value)}catch(x){}
-  if(LP){if(!n||!n.isValid())return err("Please enter a valid phone number, with the country code if it is not in "+CN(cs.value)+".");ph=n.number}else{if(dg.length<7||dg.length>15)return err("Please enter a phone number with 7 to 15 digits.");ph=(/^(\+|00)/.test(ph)?"+":"+"+cc(cs.value))+dg.replace(/^0+/,"")}}
- const dep2=dep&&dep==old.dep?old.dep2||"":"",ret2=ret&&ret==old.ret?old.ret2||"":"";
- const patch={trip:{from:nm(fa),to:nm(fb),via:xc.map(nm),...(old.stops&&cd(old.from)==fa&&cd(old.to)==fb&&!xc.length?{stops:old.stops}:{}),cabin:$("ecb").value,type:ty2,adults:a,children:k,dep,dep2,ret,ret2,flex:!!(dep2||ret2)},contact:{first:$("efn").value.trim(),middle:$("emn").value.trim(),last:$("eln").value.trim(),email:em,phone:ph}};
- const prev=JSON.parse(JSON.stringify(REQ)),cm=send?($("ecm").value||"").trim():"";
- if(send&&!chgList(prev,patch).length&&!pendL(REQ.ref).length&&!cm)return err("Change a detail or add a comment first, then choose Save and Send.");
- const bs=[...$("edf").querySelectorAll(".edb button")],sb=$("eds"),lab=sb.textContent;bs.forEach(x=>x.disabled=true);if(send)sb.textContent="Sending...";
- const r=await RQ.put(REQ.ref,patch);
- if(!r||r.limit){bs.forEach(x=>x.disabled=false);sb.textContent=lab;return err(r&&r.limit?r.error:"We couldn't save your changes because this request has expired. Please send a new request.")}
- REQ=r;lastSet(r);pend(r.ref,chgList(prev,r));
- if(!send){const n=pendL(r.ref).length;return renderAll(n?"Saved. Your advisor has not been told about this change yet. Choose Edit Trip Details, then Save and Send, when you are ready.":"Saved.")}
- const L=pendL(r.ref),c=r.contact||{},msg=["Booking change request for "+r.ref+".",L.length?"Changes:\n"+L.map(x=>"- "+x[0]+": was "+x[1]+", now "+x[2]).join("\n"):"",cm?"Comments:\n"+cm:""].filter(Boolean).join("\n\n");
- const d=new FormData();d.set("fn",c.first||"");d.set("mn",c.middle||"");d.set("ln",c.last||"");d.set("e",c.email||"");d.set("m",msg);
- const res=await sendQuote("chg",r.ref,d,c.phone||"",{trip:r.trip,ft:null});
- if(res.ok){delete UNSENT[r.ref];renderAll("Saved and sent. Your advisor has your changes and will reply to "+c.email+".")}
- else{const mail="mailto:quote@flyfirstclass.com?subject="+encodeURIComponent("Change request "+r.ref)+"&body="+encodeURIComponent(msg+"\n\nName: "+whoName(c)+"\nEmail: "+(c.email||"")+"\nPhone: "+(c.phone||""));
-  renderAll(res.bot?res.error:"Your changes are saved, but we could not send them to your advisor ("+String(res.error||"").replace(/[.\s]+$/,"")+").",res.bot?"":mail)}}
-// ---- Manage Booking page (/manage-booking/): the open request, its editor, and Request History ----
-// Every route to changing a request ends here: the booking box, the contact page's "Modify My Request" and "Edit" links, and the Change button.
-const MGTY={"One way":"One-Way","Round-trip":"Round-Trip","Multi-city":"Multi-City","Return":"Round-Trip"};
-const mgCab=c=>String(c||"").replace(/\b\w/g,m=>m.toUpperCase());
-const mgPlace=p=>{p=String(p||"");return{code:cd(p)||"",city:p.replace(/\s*\([A-Za-z]{3}\)\s*$/,"").trim()||p}};
-const mgDay=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).replace(",","");
-const mgWhen=(a,b,fl)=>!a?"To be confirmed":(fl&&b&&b!=a?drl(a,b,1):mgDay(a));
-const ARW='<svg class="ar" width="16" height="12" viewBox="0 0 18 12" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h15M11 1l5 5-5 5"/></svg>';
-const MGLOGO='<svg width="18" height="18" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 21 27 5 21 25 15 18Z" fill="#c9b27c"/><path d="M15 18 27 5 11 16Z" fill="#8a6d2f"/></svg>';
-let MGTAB="trip",MGEDIT=false,MGH=false;
-function mgRoute(t){const ps=[t.from,t.to,...(t.via||[])].filter(Boolean).map(mgPlace);
- if(!ps.length)return`<div class="mg-none">Trip details to be confirmed.</div>`;
- const pt=(p,r)=>`<div class="mg-pt${r?" r":""}"><b>${esc(p.code||p.city)}</b>${p.code?`<span>${esc(p.city)}</span>`:""}</div>`,cn=`<div class="mg-cn" aria-hidden="true"><i></i>${MGLOGO}<i></i></div>`;
- if(ps.length==1)return`<div class="mg-route one">${pt(ps[0])}</div>`;
- if(ps.length==2)return`<div class="mg-route">${pt(ps[0])}${cn}${pt(ps[1],1)}</div>`;
- return`<div class="mg-chain">${ps.map((p,i)=>(i?cn:"")+pt(p)).join("")}</div>`}
-function mgDetails(r){const t=r.trip||{},legs=[t.from,t.to,...(t.via||[])].filter(Boolean).length-1,multi=t.type=="Multi-city"||(t.via||[]).length>0,rt=t.type=="Round-trip"||t.type=="Return",it=(k,v)=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
- return`<dl class="mg-dl">`+it(t.flex&&t.dep2?"Departure window":"Departing",mgWhen(t.dep,t.dep2,t.flex))
-  +(multi?it("Trip","Multi-city, "+Math.max(1,legs)+(legs==1?" flight":" flights")):(rt||t.ret)?it(t.flex&&t.ret2?"Return window":"Returning",mgWhen(t.ret,t.ret2,t.flex)):it("Trip","One way"))
-  +it("Cabin",mgCab(t.cabin)||"To be confirmed")+it("Travellers",t.adults?paxText(t.adults,t.children||0):"To be confirmed")+it("Flexible dates",t.flex?"Yes":"No")+it("Stops",t.stops?stS(t.stops):"No preference")+`</dl>`}
-function mgContact(r){const c=r.contact||{},it=(k,v)=>`<div><dt>${k}</dt><dd>${v?esc(v):"Not given"}</dd></div>`;
- return`<dl class="mg-dl first">`+it("Name",whoName(c))+it("Email",c.email)+it("Phone",phShow(c.phone))+(r.message?`<div class="all"><dt>Your message</dt><dd class="msg">${esc(r.message)}</dd></div>`:"")+`</dl><div class="mg-strip"><span>Your advisor replies to this email address.</span><button type="button" class="mg-go" data-mg="editc">Edit Contact Details${ARW}</button></div>`}
-function mgRender(note,mail){const has=!!REQ,f=$("edf");if(f)f.remove();$("mg-ed").hidden=true;$("mg-card").classList.remove("editing");
- $("mg-find").hidden=has;$("mg-view").hidden=!has;$("mg-ref").hidden=!has;$("mg-bcr").hidden=!has;
- const nt=$("mg-nt");if(note){nt.innerHTML=esc(note)+(mail?` <a href="${esc(mail)}">Email it to quote@flyfirstclass.com</a>`:"");nt.hidden=false}else{nt.hidden=true;nt.textContent=""}
- if(!has){$("mg-eb").textContent="Manage Booking";$("mg-h").textContent="Manage your booking";$("mg-hsw").appendChild($("mg-hs"));$("mg-hsw").hidden=!HS.open;$("mg-hst").setAttribute("aria-expanded",String(HS.open));hsRender();return}
- const r=REQ,t=r.trip||{};
- $("mg-eb").textContent=[MGTY[t.type]||t.type,mgCab(t.cabin),t.adults?paxText(t.adults,t.children||0):""].filter(Boolean).join(" · ");
- $("mg-h").textContent=[t.from,t.to,...(t.via||[])].filter(Boolean).map(p=>mgPlace(p).city).join(" to ")||"Your request";
- $("mg-rid").textContent=r.ref;$("mg-cp").dataset.copy=r.ref;$("mg-bcv").textContent=r.ref;$("mg-adv-r").textContent=r.ref;
- $("mg-pn-trip").innerHTML=mgRoute(t)+mgDetails(r)+`<div class="mg-strip"><span>Saved until ${dlong(r.exp)}</span><button type="button" class="mg-go" data-mg="edit">Edit Trip Details${ARW}</button></div>`;
- $("mg-pn-contact").innerHTML=mgContact(r);$("mg-pn-hist").appendChild($("mg-hs"));$("mg-hsw").hidden=true;hsRender();mgTab(MGTAB)}
-function mgTab(n){MGTAB=n;["trip","contact","hist"].forEach(k=>{const on=k==n,b=$("mgt-"+k);b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;$("mg-pn-"+k).hidden=!on})}
-if(document.getElementById("mg-tabs")){$("mg-tabs").addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;const L=["trip","contact","hist"],i=L.indexOf(MGTAB),n=L[(i+(e.key=="ArrowRight"?1:-1)+L.length)%L.length];e.preventDefault();mgTab(n);$("mgt-"+n).focus()});}
-function mgGo(edit){MGEDIT=!!edit;if(curRoute()=="manage")window.mgShow();else{try{sessionStorage.setItem("ffc-mgedit",edit?"1":"")}catch(e){}goTo("manage")}}   // the Manage page is its own address: the wish to edit is kept across the page load
-function mgClose(){REQ=null;ACTREF=null;ACTKIND="";lastForget();MGTAB="trip";mgRender();$("mg-h").focus({preventScroll:true});scrollTo(0,0)}
-// Called each time the page is shown. A request already open stays; otherwise the last one opened on this device is loaded; otherwise the lookup box is shown.
-window.mgShow=async function(){let edit=MGEDIT;const hist=MGH;MGEDIT=false;MGH=false;try{if(sessionStorage.getItem("ffc-mgedit")){edit=true;sessionStorage.removeItem("ffc-mgedit")}}catch(e){}
- if(!REQ){const o=lastGet();if(o){$("mg-find").hidden=true;$("mg-view").hidden=true;$("mg-h").textContent="Loading your request";
-   const r=await RQ.get(o.ref);if(r&&!r.limit){REQ=r;lastSet(r)}else if(!r)lastForget()}}
- if(hist&&REQ)MGTAB="hist";   // arrived by "No Reference ID?": show the history, even when a request is already open
- mgRender();if(REQ&&edit)openEd();
- else if(hist||(!REQ&&HS.open))setTimeout(()=>{const f=$("hsq");if(f)f.focus({preventScroll:true})},60);
- else{const h=$("mg-h");if(h)h.focus({preventScroll:true})}};
-// ---- Request History: the requests linked to an email address or a phone number ----
-// Anyone can type any email address or phone number into a quote form, so a match alone proves nothing. The visitor asks for a code, the server emails it to the
-// address on those requests, and only the right code unlocks the list (the requests that carry that email address). The unlocked session lasts 30 minutes, in this tab only.
-const HSK="ffc-mgh",HS={open:false,step:"ask",q:"",busy:false,err:"",items:null,masked:"",tok:"",loading:false};
-try{const o=JSON.parse(sessionStorage.getItem(HSK)||"null");if(o&&o.tok){HS.tok=o.tok;HS.masked=o.masked||"";HS.step="list"}}catch(e){}
-function hsRow(r){const t=r.trip||{},ps=[t.from,t.to,...(t.via||[])].filter(Boolean).map(p=>mgPlace(p).city),cur=REQ&&REQ.ref==r.ref,
-  meta=[MGTY[t.type]||t.type,mgCab(t.cabin),t.dep?mgDay(t.dep):"","Sent "+dlong(r.created)].filter(Boolean).join(" · ");
- return`<li><div class="m"><b>${esc(ps.join(" to ")||"Trip details to be confirmed")}</b><span>${esc(meta)}</span><span class="rf">Ref ${cpl(r.ref)}</span></div>${cur?`<span class="cur">Open now</span>`:`<button type="button" class="mg-go sm" data-hs="open" data-ref="${esc(r.ref)}">Open${ARW}</button>`}</li>`}
-function hsHTML(){const e=HS.err?`<p class="err" role="alert">${esc(HS.err)}</p>`:"";
- if(HS.step=="ask"){const c=REQ&&REQ.contact||{},pre=HS.q||c.email||c.phone||"";
-  return`<h3>Your request history</h3><p>See every request made with your email address or phone number. For your privacy we email a 6-digit code first, to the email address on those requests.</p><form class="mg-hf" data-hs="send" novalidate><div class="f"><label for="hsq">Email address or phone number</label><input id="hsq" name="q" autocomplete="off" maxlength="254" value="${esc(pre)}"></div><button class="btn" type="submit"${HS.busy?" disabled":""}>${HS.busy?"Sending...":"Email Me a Code"}</button></form>${e}`}
- if(HS.step=="code")return`<h3>Enter your code</h3><p class="mg-ok" role="status">If we have requests linked to <b>${esc(HS.q)}</b>, we have emailed a 6-digit code to the address on them. It works for 15 minutes. Check your spam folder if it does not arrive.</p><form class="mg-hf" data-hs="check" novalidate><div class="f"><label for="hsc">6-digit code</label><input id="hsc" class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000"></div><button class="btn" type="submit"${HS.busy?" disabled":""}>${HS.busy?"Checking...":"Show My Requests"}</button></form>${e}<p class="mg-sub"><button type="button" class="mg-lnk" data-hs="again">Send a new code</button> &middot; <button type="button" class="mg-lnk" data-hs="reset">Use a different email or phone number</button></p>`;
- const L=HS.items;
- return`<div class="mg-hh"><h3>Requests linked to ${esc(HS.masked)}</h3><button type="button" class="mg-lnk" data-hs="out">Hide History</button></div>${!L?`<p class="mg-sub">Loading your requests...</p>`:L.length?`<ul class="mg-hl">${L.map(hsRow).join("")}</ul>`:`<p class="mg-sub">There are no active requests for this address.</p>`}${e}<p class="mg-sub">Requests are kept for 6 months from their last change.</p>`}
-function hsRender(){const h=$("mg-hs");if(!h)return;if(HS.step=="list"&&!HS.items&&!HS.loading)hsLoad();h.innerHTML=hsHTML()}
-const hsPost=b=>srv("POST","/api/history",{...b,hp:"",ft:null});
-const hsErr=r=>!r?"We could not reach our server just now. Please try again in a moment, or call 212-221-1860.":r.s==403&&r.d&&r.d.bot?(r.d.error||GMSG):(r.d&&r.d.error)||"Something went wrong. Please try again.";
-async function hsSend(q){HS.q=q;HS.err="";if(!q){HS.err="Enter the email address or phone number you used for your request.";hsRender();return}
- HS.busy=true;hsRender();const r=await hsPost({act:"send",q});HS.busy=false;
- if(r&&r.s==200&&r.d&&r.d.ok)HS.step="code";else HS.err=hsErr(r);
- hsRender();const f=$(HS.step=="code"?"hsc":"hsq");if(f)f.focus({preventScroll:true})}
-async function hsCheck(code){code=code.replace(/\D/g,"");HS.err="";if(code.length!=6){HS.err="Enter the 6-digit code from the email.";hsRender();return}
- HS.busy=true;hsRender();const r=await hsPost({act:"check",q:HS.q,code});HS.busy=false;
- if(r&&r.s==200&&r.d&&r.d.ok){HS.tok=r.d.tok;HS.items=r.d.items||[];HS.masked=r.d.masked||"";HS.step="list";try{sessionStorage.setItem(HSK,JSON.stringify({tok:HS.tok,masked:HS.masked}))}catch(e){}}
- else HS.err=hsErr(r);
- hsRender();const f=$(HS.step=="code"?"hsc":"hsq");if(f)f.focus({preventScroll:true})}
-async function hsLoad(){HS.loading=true;const r=await hsPost({act:"list",tok:HS.tok});HS.loading=false;
- if(r&&r.s==200&&r.d&&r.d.ok){HS.items=r.d.items||[];HS.masked=r.d.masked||HS.masked}
- else{HS.step="ask";HS.tok="";HS.items=null;try{sessionStorage.removeItem(HSK)}catch(e){}if(r&&r.s!=401)HS.err=hsErr(r)}
- hsRender()}
-async function hsOpen(ref){const r=await RQ.get(ref);
- if(r&&!r.limit){REQ=r;lastSet(r);MGTAB="trip";renderAll();scrollTo(0,0);$("mg-h").focus({preventScroll:true})}
- else{HS.err=r&&r.limit?r.error:"We could not open that request. It may have expired.";hsRender()}}
-function hsClick(b){const a=b.dataset.hs;
- if(a=="toggle"){HS.open=!HS.open;$("mg-hsw").hidden=!HS.open;b.setAttribute("aria-expanded",String(HS.open));if(HS.open){hsRender();const f=$("hsq");if(f)f.focus({preventScroll:true})}}
- else if(a=="again")hsSend(HS.q);
- else if(a=="reset"){HS.step="ask";HS.err="";hsRender();const f=$("hsq");if(f)f.focus({preventScroll:true})}
- else if(a=="out"){HS.step="ask";HS.tok="";HS.items=null;HS.err="";try{sessionStorage.removeItem(HSK)}catch(e){}hsRender()}
- else if(a=="open")hsOpen(b.dataset.ref)}
-function hsSubmit(f){if(f.dataset.hs=="send")hsSend(f.elements.q.value.trim());else if(f.dataset.hs=="check")hsCheck(f.elements.code.value)}
 // ---- No text cursor, selection, copy or paste outside form fields ----
 const inF=t=>{t=t&&(t.nodeType==1?t:t.parentElement);return !!(t&&t.closest("input,textarea"))};
 ["copy","cut","paste","selectstart","dragstart"].forEach(v=>document.addEventListener(v,e=>{if(!inF(e.target))e.preventDefault()}));
@@ -893,13 +572,15 @@ const AIRL=["Singapore Airlines","Emirates","Etihad","Qatar Airways","Cathay Pac
  addEventListener("resize",()=>set(false));
 })();
 // ---- Quote box on the airline pages: the booking block (route, dates, cabin, travellers) replaces the hero text in place, on top of the photo, with its own checks, and hands over to the Contact page exactly as it does on Home. ----
-const QM=(()=>{let el,home,prev=null,air="",pop=false,sent=false,bound=false;
+const QM=(()=>{let el,home,prev=null,air="",pop=false,sent=false,bound=false,ref0=null;
  const POP=".cal:not([hidden]),.pxp:not([hidden]),.dl:not([hidden]),.stpop:not([hidden]),.gc",bk=()=>$("bk"),reduce=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
  function bind(){if(bound)return;bound=true;
   addEventListener("keydown",e=>{if(e.key=="Escape")pop=!!document.querySelector(POP)},true);
   document.addEventListener("keydown",e=>{if(e.key=="Escape"&&el&&el.isConnected&&!el.hidden&&!pop)shut()});
-  $("bf").addEventListener("submit",()=>{sent=!!el&&el.isConnected&&!el.hidden},true);
-  $("bf").addEventListener("submit",()=>{if(sent&&air&&location.pathname=="/contact/"){const m=$("m");if(m&&!m.value.trim())m.value=air+" Preferred";air=""}sent=false})}
+  $("bf").addEventListener("submit",()=>{sent=!!el&&el.isConnected&&!el.hidden;ref0=BK?BK.ref:null},true);
+  $("bf").addEventListener("submit",()=>{if(sent&&air&&location.pathname=="/contact/"){const m=$("m");if(m&&!m.value.trim())m.value=air+" Preferred";air=""}
+   else if(sent&&air&&BK&&BK.ref!==ref0){try{sessionStorage.setItem("ffc-air",air)}catch(e){}air=""}   // a new request was made and Contact is its own page: the airline is kept for it
+   sent=false})}
  function show(o){o=o||{};el=$("qm");if(!el)return;bind();air=o.air||"";prev=o.btn||document.activeElement;
   const hold=el.querySelector(".qm-h"),h=el.closest(".ap-h"),b=bk();
   if(!home){home=document.createComment("bk");b.parentNode.insertBefore(home,b)}
@@ -974,49 +655,4 @@ async function airDest(R,n=0){const need=[...new Set([...R.querySelectorAll(".ap
  try{const j=await phAsk(need);if(!j)return;
   R.querySelectorAll(".ap-fc[data-ta]").forEach(b=>{const v=PHC.get(b.dataset.ta),t=b.querySelector(".ap-im");if(!v||!v.url||!t||t.querySelector("img"))return;const im=new Image();im.alt=b.querySelector("b").textContent.split(" to ")[1]+" city view";im.onload=()=>{if(!t.querySelector("img"))t.appendChild(im)};im.src=v.url});
   if(j.pending&&j.pending.length)setTimeout(()=>airDest(R,n+1),3500)}catch(e){}}
-// ---- Top destinations carousel (based on the visitor's nearest airport) ----
-let TO=null;
-const topSample=o=>{const a=["LHR","JFK","SIN","DXB","BKK","RUH","NRT","SYD","CPT","GRU","MLE","FCO","DPS"].filter(k=>k!=o&&N[k]);for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,10).map(k=>({iata:k,city:N[k],image:null}))};
-function renderTop(l){$("tcar").innerHTML=l.slice(0,11).map(x=>{const n=N[x.iata]||x.city||x.iata,im=x.image&&x.image.url?x.image.url:(PIC[x.iata]?`https://images.unsplash.com/photo-${PIC[x.iata]}?auto=format&fit=crop&w=1400&q=80`:"");
- return`<article class="dcard" role="listitem"><div class="dim" data-c="${esc(n)}"${x.rtw?"":` data-i="${esc(x.iata)}"`}>${im?`<img src="${esc(im)}" alt="${esc(n)} city view" loading="lazy" onerror="var n=this.nextElementSibling;if(n&&n.classList.contains('cr'))n.remove();this.remove()">`:""}${x.image&&x.image.credit?`<a class="cr" href="${esc(x.image.link)}" target="_blank" rel="noopener">Photo: ${esc(x.image.credit)} / Unsplash</a>`:""}</div><h3>${esc(n)}</h3><p>From ${esc(TO.city)}</p><button class="btn sm go" type="button" ${x.rtw?`data-rtw="1">Plan This Trip`:`data-to="${esc(x.iata)}" data-tn="${esc(n)}">View Routes`}</button></article>`}).join("");paint();fillPhotos();tupd()}
-// ---- Featured fares: one fare shown large, the full list beside it (cheapest first). The rows in the page are the data: price, airline, cabin, route and picture colours are in their data- attributes. ----
-(()=>{const root=$("fares");if(!root)return;
- const rows=[...root.querySelectorAll(".fs-r")],list=root.querySelector(".fs-list"),tabs=[...root.querySelectorAll(".fs-tabs button")],usd=n=>Number(n).toLocaleString("en-US");
- let cur=rows[0],armed=false,asked=false;
- const vis=()=>rows.filter(r=>!r.hidden);
- function photo(d){const t=$("fst"),p=PHC.get(d.ta);t.classList.remove("ph");[...t.querySelectorAll("img,.cr")].forEach(e=>e.remove());
-  if(!p||!p.url){if(armed)ask();return}
-  const im=new Image();im.alt=d.to+" city view";
-  im.onload=()=>{if(cur.dataset.ta!=d.ta||t.querySelector("img"))return;t.insertAdjacentElement("afterbegin",im);t.classList.add("ph");if(p.credit&&p.link)t.insertAdjacentHTML("beforeend",`<a class="cr" href="${esc(p.link)}" target="_blank" rel="noopener">Photo: ${esc(p.credit)} / Unsplash</a>`)};
-  im.src=p.url}
- async function ask(n=0){if(asked&&!n)return;asked=true;const need=[...new Set(rows.map(r=>r.dataset.ta))].filter(c=>!PHC.has(c));if(!need.length||n>6)return;
-  try{const j=await phAsk(need);if(!j)return;photo(cur.dataset);if(j.pending&&j.pending.length)setTimeout(()=>ask(n+1),3500)}catch(e){}}
- function draw(r){cur=r;const v=vis(),i=v.indexOf(r),d=r.dataset,g=(d.g||"").split(",");
-  rows.forEach(x=>x.setAttribute("aria-pressed",String(x==r)));
-  if(g.length==3)$("fst").style.background=`linear-gradient(180deg,${g[0]} 0%,${g[1]} 55%,${g[2]} 100%)`;
-  $("fsc").textContent=d.c=="first"?"First class":"Business class";$("fsc").className="fs-chip "+(d.c=="first"?"f":"b");
-  $("fsn").textContent=(i+1)+" of "+v.length;$("fsk").textContent=d.ta;
-  $("fsr").textContent=d.fr+" to "+d.to;$("fsa").textContent=d.al?d.al+", "+d.cb:d.cb;$("fsv").textContent=usd(d.px);
-  $("fsb").disabled=i<=0;$("fsx").disabled=i>=v.length-1;photo(d);
-  if(r.offsetTop<list.scrollTop)list.scrollTop=r.offsetTop;else if(r.offsetTop+r.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=r.offsetTop+r.offsetHeight-list.clientHeight}   // only the list box scrolls, never the page
- rows.forEach(r=>r.onclick=()=>draw(r));
- tabs.forEach(b=>b.onclick=()=>{const f=b.dataset.f;tabs.forEach(x=>x.setAttribute("aria-pressed",String(x==b)));rows.forEach(r=>r.hidden=!(f=="all"||r.dataset.c==f));const v=vis();draw(v.includes(cur)?cur:v[0])});
- $("fsb").onclick=()=>{const v=vis(),i=v.indexOf(cur);if(i>0)draw(v[i-1])};
- $("fsx").onclick=()=>{const v=vis(),i=v.indexOf(cur);if(i<v.length-1)draw(v[i+1])};
- $("fsq").onclick=()=>{const d=cur.dataset;book(d.fr+" ("+d.fa+")",d.to+" ("+d.ta+")",d.c=="first"?"First class":"Business class")};   // the same hand-over as "Request this route" on the Routes page
- draw(rows[0]);
- if("IntersectionObserver" in window){const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();armed=true;ask()}},{rootMargin:"400px 0px"});io.observe(root)}else{armed=true;ask()}})();
-async function initTop(){
- const g=await geoOnce();TO=g||{code:"LHR",city:"London"};N[TO.code]=TO.city;
- $("tsub").textContent="Top destinations"+(g?" from "+ctry(g.country||TO.city):"");
- let l=null;try{const r=await gf("/api/top?origin="+TO.code,{},0,true);if(r.ok)l=await r.json()}catch(e){}
- renderTop(l&&l.length?l:topSample(TO.code))}
-function goRoute(o,oc,d,dn){LO={code:o,city:oc};LG=true;LI=true;if(d)N[d]=N[d]||dn;$("la").value=oc+" ("+o+")";$("lb").value=d?dn+" ("+d+")":"";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));goTo("listings");loadL(d||"")}
-function goRTW(){const g=TO||LO;if(!g)return;N[g.code]=N[g.code]||g.city;$("ty").value="Multi-city";ty();$("fa").value=g.city+" ("+g.code+")";goTo("home");setTimeout(()=>{$("bf").scrollIntoView({behavior:"smooth",block:"center"});try{$("fb").focus({preventScroll:true})}catch(e){}},80)}
-$("tcar").onclick=e=>{if(e.target.closest("a"))return;const c=e.target.closest(".dcard");if(!c)return;if(c.querySelector("button[data-rtw]")){goRTW();return}const b=c.querySelector("button[data-to]");if(b&&TO)goRoute(TO.code,TO.city,b.dataset.to,b.dataset.tn)};   // the whole card opens the route; the photo credit link still works
-$("tprev").onclick=()=>$("tcar").scrollBy({left:-$("tcar").clientWidth*.8,behavior:"smooth"});
-$("tnext").onclick=()=>$("tcar").scrollBy({left:$("tcar").clientWidth*.8,behavior:"smooth"});
-// hide an arrow when there is nothing further in that direction (the arrows' height is set in CSS: .fo)
-function tupd(){const c=$("tcar");$("tprev").disabled=c.scrollLeft<4;$("tnext").disabled=c.scrollLeft+c.clientWidth>=c.scrollWidth-4}
-$("tcar").addEventListener("scroll",tupd,{passive:true});addEventListener("resize",tupd);
-ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();
+ty();rc();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();

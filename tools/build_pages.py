@@ -69,7 +69,11 @@ def sub1(pat, rep, s):
 # use (DROP), plus its own start-up line (BOOT). Bundles are written by this script; do not edit them by hand.
 BLOCK_RE = re.compile(r"\n(?=\s*// ----)")
 JS_PARTS = BLOCK_RE.split(app)
-BOOT_LINE = 'ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();'
+RESTORE = 'try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}'
+def boot(ty=False, rc=False, top=False, restore=False, fill=False):
+    """The start-up line at the end of a bundle: only the parts whose blocks the bundle has."""
+    return ("ty();" if ty else "") + ("rc();" if rc else "") + ("initTop();" if top else "") + "window.__rd=1;" + (RESTORE if restore else "") + "go();" + ("try{applyFill()}catch(e){}" if fill else "")
+BOOT_LINE = boot(True, True, True, True, True)
 assert JS_PARTS[-1].rstrip().endswith(BOOT_LINE), "start-up line not found at the end of app.js"
 JS_PARTS[-1] = JS_PARTS[-1].rstrip()[:-len(BOOT_LINE)].rstrip()
 def jkey(part):
@@ -81,14 +85,17 @@ def only(*keep):
     """The set of blocks to leave out of a page's script: every block except those whose name starts with one of `keep`."""
     return {k for k in JKEYS if k and not any(k.startswith(x) for x in keep)}
 CORE = ("head", "Bot checks", "Route data", "Newsletter", "Cookie and privacy", "Analytics", "Reference IDs", "No text cursor", "Accepted cards", "Listings menu")
+BOOK = ("Booking tabs", "Custom dropdowns", "Airport fields", "Dropdown wiring", "Date helpers", "Date calendar", "Passenger count helpers", "Passengers panel",
+        "Booking request", "Stops on the booking page", "Fill the booking block", "Request-a-quote")   # the booking block: used by Home, the airline pages (quote box) and Listings (picking a route)
 TYPES = {
-    "about": (only(*CORE), "window.__rd=1;go();", set()),
-    "services": (only(*CORE), "window.__rd=1;go();", set()),
-    "listings": (only(*CORE, "Listings (routes near", "Listings rows", "Stops: filter", "Partner airline row", "Airport fields", "Dropdown wiring"), "window.__rd=1;go();", set()),
-    "manage": (only(*CORE, "Manage booking side panel", "Modify request", "Manage Booking page", "Request History", "Airport fields", "Date helpers", "Passenger count helpers", "Phone: validation"), "window.__rd=1;go();", set()),
-    "contact": (only(*CORE, "Booking request and receipt", "Phone: validation", "Contact submit", "Contact page", "Thank-you", "Modify request", "Manage Booking page", "Airport fields", "Date helpers", "Passenger count helpers"), "rc();window.__rd=1;go();", {"thanks", "thanksm"}),
-    "terms": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
-    "privacy": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
+    "about": (only(*CORE), boot(), set()),
+    "services": (only(*CORE), boot(), set()),
+    "listings": (only(*CORE, *BOOK, "Listings (routes near", "Listings rows", "Destination photo cache", "Listings filter chips", "Stops: filter", "Partner airline row", "Route shortcuts"), boot(True, True), {"home"}),
+    "manage": (only(*CORE, "Manage booking side panel", "Modify request", "Manage Booking page", "Request History", "Airport fields", "Date helpers", "Passenger count helpers", "Phone: validation"), boot(), set()),
+    "contact": (only(*CORE, "Booking request and receipt", "Phone: validation", "Contact submit", "Contact page", "FAQ data", "Thank-you", "Modify request", "Manage Booking page", "Airport fields", "Date helpers", "Passenger count helpers"), boot(False, True), {"thanks", "thanksm"}),
+    "airline": (only(*CORE, *BOOK, "FAQ data", "Partner airline row", "Quote box", "Airline landing", "Listings (routes near", "Destination photo cache"), boot(True, True, False, True), {"home"}),
+    "terms": (only(*CORE, "Legal pages"), boot(), set()),
+    "privacy": (only(*CORE, "Legal pages"), boot(), set()),
 }
 def bundle(kind):
     drop, boot, _ = TYPES.get(kind, (set(), BOOT_LINE, set()))
@@ -132,11 +139,19 @@ def div_inner(s, id_):
             return s[i:i + t.start()]
     raise SystemExit("unbalanced div " + id_)
 
+def air_home_stub(with_rows=True):
+    """What the airline pages need from the home page: the booking block (the quote box moves it into place) and the fare rows (the page lists the airline's fares from them)."""
+    bk = '<div class="bk" id="bk">' + div_inner(src, "bk") + "</div>"
+    rows = "".join(re.findall(r'<button class="fs-r".*?</button>', src, re.S)) if with_rows else ""
+    return '<section class="pg" id="p-home" hidden data-stub><div class="w">%s</div><div id="fares" hidden>%s</div></section>' % (bk, rows)
+
 def finish(s, kind):
     """The generated page for page type `kind`: its own script bundle (and, once a type lists one, only its own sections)."""
     s = sub1(r"/assets/app\.js\?v=\w+", write_bundle(kind), s)
     if TYPES.get(kind, (0, 0, None))[2] is not None:
         s = strip_pages(s, kind, TYPES[kind][2])
+        if "home" in TYPES[kind][2]:
+            s = re.sub(r'<section class="pg" id="p-home" hidden>.*?</section>', lambda m: air_home_stub(kind == "airline"), s, count=1, flags=re.S)
         # the thank-you pages print Terms clauses 6 and 7; where the Terms page is not on the page, they are written in here
         for t, c in (("ty-c6", "lx-t6c"), ("ty-c7", "lx-t7c")):
             if 'id="%s"' % t in s and 'id="%s"' % c not in s:

@@ -12,11 +12,13 @@ function curRoute(){const h=(location.hash||"").slice(1);if(h=="thanks"||h=="tha
 // History calls can be refused (a page opened straight from a file, or inside a preview frame): the older #address then does the same job
 function hs(m,p,k){try{history[m](null,"",p)}catch(e){if(m=="pushState"&&k&&k!="home")location.hash="#"+k;else if(m=="pushState"&&k)location.hash=""}}
 // Each address carries only its own page, so a link to another page is a normal page load there (the home page carries every page and still switches in place)
-const here=k=>!!document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));
+const here=k=>{const e=document.getElementById("p-"+(k.slice(0,3)=="al-"?"airline":k));return!!e&&!e.hasAttribute("data-stub")};
+// A change to the booking block made on another page (a route picked in Listings) is kept for Home, which fills the boxes when it loads
+const fillLater=o=>{try{sessionStorage.setItem("ffc-fill",JSON.stringify(o))}catch(e){}goTo("home")};
 function goTo(k){if(!here(k)&&RP[k]){location.href=RP[k];return}hs("pushState",RP[k]||"/",k);go()}
 function nav(){const h=(location.hash||"").slice(1);if(h&&RP[h])hs("replaceState",RP[h]);go()}
 function meta(sel,attr,v){const e=document.querySelector(sel);if(e)e.setAttribute(attr,v)}
-function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!document.getElementById("p-"+sid)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
+function go(){let h=curRoute();if((h=="thanks"||h=="thanksm")&&!(window.TY&&window.TY.k==h)){h="home";hs("replaceState",RP.home)}document.body.dataset.pg=h;const sid=h.slice(0,3)=="al-"?"airline":h;if(!here(h)&&RP[h]&&RP[h]!==location.pathname){location.replace(RP[h]+(h=="thanks"||h=="thanksm"?"":location.search));return}document.querySelectorAll(".pg").forEach(s=>s.hidden=s.id!=="p-"+sid);document.querySelectorAll("[data-n]").forEach(a=>a.classList.toggle("on",a.dataset.n===h||(sid=="airline"&&a.dataset.n=="listings")));document.title=P[h][0];document.querySelector("meta[name=description]").content=P[h][1];{const u=SITE+(RP[h]||"/");meta("link[rel=canonical]","href",u);meta("meta[property='og:url']","content",u);meta("meta[property='og:title']","content",P[h][0]);meta("meta[property='og:description']","content",P[h][1]);meta("meta[name='twitter:title']","content",P[h][0]);meta("meta[name='twitter:description']","content",P[h][1])}$("nav").classList.remove("open");$("mb").setAttribute("aria-expanded","false");window.mnShut&&mnShut();window.qmShut&&qmShut();if(sid=="airline"&&window.__rd)airPage(h.slice(3));scrollTo(0,0);if(h=="contact"){window.__ft0=Date.now();window.cprShow&&window.cprShow()}if(h=="listings"&&window.__rd)initL();if(h=="manage"&&window.mgShow)mgShow();window.NLREADY&&nlRoute(h)}
 addEventListener("popstate",nav);addEventListener("hashchange",()=>{if(RP[(location.hash||"").slice(1)])nav()});
 document.addEventListener("click",e=>{if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;const a=e.target.closest("a[href]");if(!a||a.target||a.hasAttribute("download")||a.hasAttribute("data-j")||a.hasAttribute("data-quote"))return;const u=new URL(a.href,location.href);if(u.origin!==location.origin||u.search||PR[u.pathname]===undefined||!here(PR[u.pathname]))return;e.preventDefault();setTimeout(()=>{if(u.pathname!==location.pathname||location.hash)hs("pushState",u.pathname,PR[u.pathname]);go()},0)});   // after the other click handlers on the same link (they fill in the form first)
 nav();
@@ -291,10 +293,10 @@ SBB.forEach((b,i)=>b.onclick=()=>{$("ty").value=SB[i];ty()});$("ty").onchange=ty
 let BK=null;try{BK=JSON.parse(sessionStorage.getItem("ffc-bk")||"null")}catch(e){}
 function setBK(b){BK=b;try{sessionStorage.setItem("ffc-bk",JSON.stringify(b))}catch(e){}rc()}
 function book(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})});goTo("contact")}
-function rc(){try{phSync()}catch(e){}const E=$("rc");if(!BK){E.hidden=true;return}
+function rc(){try{phSync()}catch(e){}const E=document.getElementById("rc");if(!E)return;if(!BK){E.hidden=true;return}
  const it=(k,v,c)=>`<div${c?` class="${c}"`:""}><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
  E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
-$("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
+if(document.getElementById("rc"))$("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
   if(ACTREF||(sub&&sub.ref==BK.ref)){e.preventDefault();mgGo(true);return}   // a request that was already sent is changed on the Manage Booking page; only an unsent trip goes back to the booking form
   if(typeof restoreBK=="function")restoreBK();else try{sessionStorage.setItem("ffc-restore","1")}catch(e){}}};   // the booking block is on the home page: from another page the link loads Home, which fills the boxes from the saved trip
 // "See available routes" opens the Routes page for the route in the boxes above (just the departure city when no destination is chosen yet).
@@ -321,7 +323,7 @@ function spRender(){const w=$("stw"),o=spOpts();w.hidden=!o.length;
  const k=SP.n==1?"1 stop":SP.n+" stops";
  $("stp2").innerHTML=`<h4>Choose your stop</h4><p>This route has ${o.length} options for its ${SP.n==1?"stop":"stops"}.</p><div role="radiogroup" aria-label="Stop options">`+o.map(v=>`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===v}" data-v="${esc(v)}"><span>${esc(v)}<small>${k}</small></span></button>`).join("")+`<button type="button" class="sto" role="radio" aria-checked="${SP.pick===""}" data-v=""><span>No Preference<small>Your advisor chooses from these options</small></span></button></div>`}
 function spSync(){if(SP&&(cd($("fa").value)!=SP.o||cd($("fb").value)!=SP.d)){SP=null;$("sn").hidden=true}spRender()}
-function pickRoute(f,t,cab,st){ACTREF=null;ACTKIND="";
+function pickRoute(f,t,cab,st){if(!here("home")){fillLater({k:"pick",a:[f,t,cab,st]});return}ACTREF=null;ACTKIND="";
  if($("ty").value=="Multi-city"){$("ty").value="Round-trip";ty()}
  $("fa").value=f;$("fb").value=t;if(cab&&[...$("cb").options].some(o=>o.value==cab))$("cb").value=cab;
  SP={o:cd(f),d:cd(t),n:st.n,via:st.via,pick:st.via.length==1?st.via[0]:null,note:1};
@@ -421,11 +423,13 @@ geoOnce().then(g=>{clearTimeout(tm);set(g&&g.cc==="AE"&&/abu dhabi/i.test(g.plac
 // ---- Contact page: the message box hint follows the trip ----
 // Message box hint follows the trip: one wording when a route is chosen (the trip summary box is showing), another (with a booking page link) when it is not.
 {const m=$("m"),rc=$("rc");if(m&&rc){const PH_T="Anything else we should know? Tell us about flexible dates, a preferred airline, seat or cabin preferences, or any special assistance you need.";const w=document.createElement("div");w.className="mw";m.parentNode.insertBefore(w,m);w.appendChild(m);const ov=document.createElement("div");ov.className="mph";ov.id="mph";m.setAttribute("aria-describedby","mph");ov.innerHTML='Need help or have a question? Ask us anything here. If you would like a quote, please choose your route on the <a href="/#bk" tabindex="-1">booking page</a>.';w.appendChild(ov);const sbt=document.querySelector("#cf button[type=submit]");const pad=()=>{const c=getComputedStyle(m);ov.style.padding=c.paddingTop+" "+c.paddingRight+" "+c.paddingBottom+" "+c.paddingLeft;ov.style.border=c.borderTopWidth+" solid transparent";ov.style.font=c.font;ov.style.lineHeight=c.lineHeight;ov.style.letterSpacing=c.letterSpacing};let none=true;const vis=()=>{ov.hidden=!(none&&!m.value)};const upd=()=>{const t=!rc.hidden&&rc.textContent.trim();none=!t;m.placeholder=t?PH_T:"";pad();vis();if(sbt&&!sbt.disabled)sbt.textContent=t?"Send My Request":"Send"};window.ffcHint=upd;upd();addEventListener("resize",pad);m.addEventListener("input",vis);setInterval(vis,400);ov.querySelector("a").addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();if(location.pathname.replace(/index\.html$/,"").replace(/\/*$/,"/")==="/"){const b=$("bk");if(b)b.scrollIntoView({behavior:"smooth",block:"center"})}else location.href="/#bk"});new MutationObserver(upd).observe(rc,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true,characterData:true})}}
+try{if(curRoute()=="contact"){const a=sessionStorage.getItem("ffc-air");if(a){sessionStorage.removeItem("ffc-air");const m=document.getElementById("m");if(m&&!m.value.trim())m.value=a+" Preferred"}}}catch(e){}   // arrived from an airline page quote box
 // ---- Listings rows: banner, cards, photos and filter chips ----
 // One wide banner (destination name + photo) above the rows when a specific destination is searched; the rows then drop their own pictures.
 function banner(l){const n=N[LD]||(LR.find(x=>x.iata==LD)||{}).city||LD,pic=PIC[LD];
  return`<div class="im ban" data-c="${esc(n)}" data-i="${esc(LD)}">${pic?`<img src="https://images.unsplash.com/photo-${pic}?auto=format&fit=crop&w=1600&q=75" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="bt"><span>Routes to</span><h2>${esc(n)}</h2><p>${esc(LO.city)} (${esc(LO.code)}) to ${esc(n)} (${esc(LD)})${l.length?" &middot; "+l.length+" option"+(l.length==1?"":"s"):""}</p></div></div>`}
 const card=x=>{const n=N[x.iata]||x.city||x.iata,fc=x.cabins.some(k=>k.c=="First");return`<article class="lr${LD?" nb":""}">${LD?"":`<div class="im" data-c="${esc(n)}" data-i="${esc(x.iata)}">${PIC[x.iata]?`<img src="https://images.unsplash.com/photo-${PIC[x.iata]}?auto=format&fit=crop&w=700&q=70" alt="${esc(n)} city view" loading="lazy" onerror="this.remove()">`:""}<div class="tags">${x.cabins.map(k=>`<span>${k.c}</span>`).join("")}</div></div>`}<div class="rb"><div><h3>${esc(LO.code)} to ${esc(x.iata)}</h3><p>${esc(LO.city)} to ${esc(n)}</p><p class="sp">${stx(x)}</p></div><div class="rcab">${x.cabins.map(k=>`<div><b>${k.c}</b><span class="lgs">${lgx(k.a)}</span></div>`).join("")}</div><button class="btn sm go" type="button" data-from="${esc(LO.city)} (${esc(LO.code)})" data-to="${esc(n)} (${esc(x.iata)})" data-cab="${fc?"First class":"Business class"}"${stD(x)}>Request This Route</button></div></article>`};
+// ---- Destination photo cache (Listings, Top destinations and the airline pages) ----
 // Photos for Listings rows whose destination has no bundled picture: fetched from the server (Unsplash, cached there).
 const PHC=new Map();
 // One server call for the photos of these destination codes; what comes back is kept in PHC. Returns the reply ({photos, pending}), or null.
@@ -434,6 +438,7 @@ function paint(){document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")
 async function fillPhotos(n=0){const need=[...new Set([...document.querySelectorAll("#lg .im[data-i],#tcar .dim[data-i]")].map(e=>e.dataset.i))].filter(c=>!PIC[c]&&!PHC.has(c));
  if(!need.length||n>10)return;
  try{const j=await phAsk(need);if(!j)return;paint();if(j.pending&&j.pending.length)setTimeout(()=>fillPhotos(n+1),3500)}catch(e){}}
+// ---- Listings filter chips ----
 // Filters that cannot match the search are hidden: with a destination only its own region is offered, and a cabin nobody flies is dropped.
 function chipsFor(){const REG=["europe","apac","americas","me","africa"],dr=LD?(PH[LD]||[])[1]:"";
  [...$("ch").children].forEach(b=>{const f=b.dataset.f;let show=true;
@@ -546,8 +551,10 @@ setTimeout(()=>{try{phSync()}catch(e){}},0);
 // ---- Thank-you pages: shown after Send my request. Nothing is stored for them; opening one directly goes back to the home page ----
 window.TY=null;
 // Same questions as the FAQ on the Services page (keep them in step).
+// ---- FAQ data (the thank-you pages and the airline pages) ----
 const FAQ=[["How can your fares be up to 70% lower?","We negotiate private fares directly with airlines and in volume, so premium cabins can cost far less than the published market fare. Savings of up to 70% vary by route, date and availability."],["How long have you been in business?","For more than 20 years. In that time we have built lasting airline relationships and grown alongside the clients we serve."],["Are these genuine airline tickets?","Yes. Tickets are issued for the airline you choose, and your quote lists the fare rules before you commit."],["Can I change or cancel a booking?","Tickets can be changed within one year of the issue date, subject to seat availability. They are not refundable. Our Terms of Service set out the full ticket rules."],["How quickly will I get a quote?","Send your route and dates through the contact form. An advisor will reply with available fares within 24 hours."],["Do you book for assistants and families?","Yes. We can book for executive assistants, partners, family and groups, and keep every detail private."]];
 const faqH=o=>FAQ.map(([q,a],i)=>`<details${o=="all"||(o==1&&i==0)?" open":""}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
+// ---- Thank-you pages: FAQ and clauses ----
 $("ty-faq").innerHTML=faqH(1);$("tm-faq").innerHTML=faqH("all");
 if($("lx-t6c")){$("ty-c6").innerHTML=$("lx-t6c").innerHTML;$("ty-c7").innerHTML=$("lx-t7c").innerHTML}   // pages that do not carry the Terms get the clauses printed in by the build   // clauses 6 and 7 are printed in full from the Terms, so they always match
 const tyAt=()=>new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -893,13 +900,15 @@ const AIRL=["Singapore Airlines","Emirates","Etihad","Qatar Airways","Cathay Pac
  addEventListener("resize",()=>set(false));
 })();
 // ---- Quote box on the airline pages: the booking block (route, dates, cabin, travellers) replaces the hero text in place, on top of the photo, with its own checks, and hands over to the Contact page exactly as it does on Home. ----
-const QM=(()=>{let el,home,prev=null,air="",pop=false,sent=false,bound=false;
+const QM=(()=>{let el,home,prev=null,air="",pop=false,sent=false,bound=false,ref0=null;
  const POP=".cal:not([hidden]),.pxp:not([hidden]),.dl:not([hidden]),.stpop:not([hidden]),.gc",bk=()=>$("bk"),reduce=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
  function bind(){if(bound)return;bound=true;
   addEventListener("keydown",e=>{if(e.key=="Escape")pop=!!document.querySelector(POP)},true);
   document.addEventListener("keydown",e=>{if(e.key=="Escape"&&el&&el.isConnected&&!el.hidden&&!pop)shut()});
-  $("bf").addEventListener("submit",()=>{sent=!!el&&el.isConnected&&!el.hidden},true);
-  $("bf").addEventListener("submit",()=>{if(sent&&air&&location.pathname=="/contact/"){const m=$("m");if(m&&!m.value.trim())m.value=air+" Preferred";air=""}sent=false})}
+  $("bf").addEventListener("submit",()=>{sent=!!el&&el.isConnected&&!el.hidden;ref0=BK?BK.ref:null},true);
+  $("bf").addEventListener("submit",()=>{if(sent&&air&&location.pathname=="/contact/"){const m=$("m");if(m&&!m.value.trim())m.value=air+" Preferred";air=""}
+   else if(sent&&air&&BK&&BK.ref!==ref0){try{sessionStorage.setItem("ffc-air",air)}catch(e){}air=""}   // a new request was made and Contact is its own page: the airline is kept for it
+   sent=false})}
  function show(o){o=o||{};el=$("qm");if(!el)return;bind();air=o.air||"";prev=o.btn||document.activeElement;
   const hold=el.querySelector(".qm-h"),h=el.closest(".ap-h"),b=bk();
   if(!home){home=document.createComment("bk");b.parentNode.insertBefore(home,b)}
@@ -1011,12 +1020,17 @@ async function initTop(){
  $("tsub").textContent="Top destinations"+(g?" from "+ctry(g.country||TO.city):"");
  let l=null;try{const r=await gf("/api/top?origin="+TO.code,{},0,true);if(r.ok)l=await r.json()}catch(e){}
  renderTop(l&&l.length?l:topSample(TO.code))}
+// ---- Route shortcuts: open Listings for a route, or the booking block for an around-the-world trip ----
 function goRoute(o,oc,d,dn){LO={code:o,city:oc};LG=true;LI=true;if(d)N[d]=N[d]||dn;$("la").value=oc+" ("+o+")";$("lb").value=d?dn+" ("+d+")":"";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));goTo("listings");loadL(d||"")}
-function goRTW(){const g=TO||LO;if(!g)return;N[g.code]=N[g.code]||g.city;$("ty").value="Multi-city";ty();$("fa").value=g.city+" ("+g.code+")";goTo("home");setTimeout(()=>{$("bf").scrollIntoView({behavior:"smooth",block:"center"});try{$("fb").focus({preventScroll:true})}catch(e){}},80)}
+function rtwFill(c,city){N[c]=N[c]||city;$("ty").value="Multi-city";ty();$("fa").value=city+" ("+c+")";goTo("home");setTimeout(()=>{$("bf").scrollIntoView({behavior:"smooth",block:"center"});try{$("fb").focus({preventScroll:true})}catch(e){}},80)}
+function goRTW(){const g=TO||LO;if(!g)return;if(!here("home")){fillLater({k:"rtw",a:[g.code,g.city]});return}rtwFill(g.code,g.city)}
+function applyFill(){let v=null;try{v=JSON.parse(sessionStorage.getItem("ffc-fill")||"null");sessionStorage.removeItem("ffc-fill")}catch(e){}   // what another page left for the booking block
+ if(v&&v.k=="pick")pickRoute(...v.a);else if(v&&v.k=="rtw")rtwFill(...v.a)}
+// ---- Top destinations: arrows ----
 $("tcar").onclick=e=>{if(e.target.closest("a"))return;const c=e.target.closest(".dcard");if(!c)return;if(c.querySelector("button[data-rtw]")){goRTW();return}const b=c.querySelector("button[data-to]");if(b&&TO)goRoute(TO.code,TO.city,b.dataset.to,b.dataset.tn)};   // the whole card opens the route; the photo credit link still works
 $("tprev").onclick=()=>$("tcar").scrollBy({left:-$("tcar").clientWidth*.8,behavior:"smooth"});
 $("tnext").onclick=()=>$("tcar").scrollBy({left:$("tcar").clientWidth*.8,behavior:"smooth"});
 // hide an arrow when there is nothing further in that direction (the arrows' height is set in CSS: .fo)
 function tupd(){const c=$("tcar");$("tprev").disabled=c.scrollLeft<4;$("tnext").disabled=c.scrollLeft+c.clientWidth>=c.scrollWidth-4}
 $("tcar").addEventListener("scroll",tupd,{passive:true});addEventListener("resize",tupd);
-ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();
+ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();try{applyFill()}catch(e){}
