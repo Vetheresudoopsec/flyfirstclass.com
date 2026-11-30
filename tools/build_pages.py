@@ -250,10 +250,23 @@ def page(t, d, u, crumbs, show, noindex=False):
     s = re.sub(r"<h1 data-h1>(Save Up to 70% on Business and First Class Airfares\.)</h1>", r"<h2 data-h1>\1</h2>", s, count=1)
     return s
 
+def faq_jsonld():
+    """FAQPage structured data from the Frequently asked questions on the Services page, in the page's own words."""
+    a, z = section_span(src, "services")
+    qa = re.findall(r"<details><summary>(.*?)</summary><p>(.*?)</p></details>", src[a:z], re.S)
+    assert len(qa) == 6, "expected the six FAQs on the Services page, found %d" % len(qa)
+    text = lambda x: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", x))).strip()
+    data = {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": text(q), "acceptedAnswer": {"@type": "Answer", "text": text(an)}} for q, an in qa]}
+    return '<script type="application/ld+json">%s</script>\n' % json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
 def make(k):
     t, d = P[k]
     u = SITE + PATHS[k]
-    return finish(page(t, d, u, [(CRUMB[k], u)], k, k in NOINDEX), k)
+    s = page(t, d, u, [(CRUMB[k], u)], k, k in NOINDEX)
+    if k == "services":
+        s = s.replace('<link rel="stylesheet" href="/assets/site.min.css', faq_jsonld() + '<link rel="stylesheet" href="/assets/site.min.css', 1)
+    return finish(s, k)
 
 def make_air(a):
     n, slug = a[0], a[1]
