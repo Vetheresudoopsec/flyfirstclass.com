@@ -296,14 +296,14 @@ function rc(){try{phSync()}catch(e){}const E=$("rc");if(!BK){E.hidden=true;retur
  E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
 $("rc").onclick=e=>{const t=e.target;if(t.id=="rcx")setBK(null);if(t.id=="rce"&&BK){const sub=lastGet();
   if(ACTREF||(sub&&sub.ref==BK.ref)){e.preventDefault();mgGo(true);return}   // a request that was already sent is changed on the Manage Booking page; only an unsent trip goes back to the booking form
-  $("t4").children[0].click();$("fa").value=BK.from;$("fb").value=BK.to;MC.clear();Object.assign(DT,{dep:BK.dep||"",dep2:BK.dep2||"",ret:BK.ret||"",ret2:BK.ret2||""});$("fx").checked=BK.flex;$("ty").value=BK.trip=="Return"?"Round-trip":BK.trip;if(BK.a)setPx(BK.a,BK.k||0);if([...$("cb").options].some(o=>o.value==BK.cabin))$("cb").value=BK.cabin;ty();if(BK.trip=="Multi-city"){MC.clear();(BK.via||[]).forEach(x=>MC.put(x));if(!MC.n())MC.put("")}SP=BK.sp?{o:cd(BK.from),d:cd(BK.to),n:BK.sp.n,via:BK.sp.via,pick:BK.sp.pick==null?null:BK.sp.pick}:null;$("sn").hidden=true;spRender();setTimeout(()=>$("bk").scrollIntoView(),80)}};
+  if(typeof restoreBK=="function")restoreBK();else try{sessionStorage.setItem("ffc-restore","1")}catch(e){}}};   // the booking block is on the home page: from another page the link loads Home, which fills the boxes from the saved trip
 // "See available routes" opens the Routes page for the route in the boxes above (just the departure city when no destination is chosen yet).
 const SRM="Choose a departure city to see available routes.";
 function seeRoutes(){const o=cd($("fa").value),d=cd($("fb").value),E=$("de");
  if(!o){E.textContent=SRM;E.hidden=false;$("fa").focus();return}
  if(E.textContent==SRM)E.hidden=true;const nm1=v=>v.replace(/\s*\(.*\)\s*$/,"").trim();goRoute(o,N[o]||nm1($("fa").value)||o,d,d?N[d]||nm1($("fb").value)||d:"")}
-$("sr").onclick=seeRoutes;$("fa").addEventListener("change",()=>{const E=$("de");if(!E.hidden&&E.textContent==SRM&&cd($("fa").value))E.hidden=true});
-$("swp").onclick=()=>{const t=$("fa").value;$("fa").value=$("fb").value;$("fb").value=t};
+if(document.getElementById("bf")){$("sr").onclick=seeRoutes;$("fa").addEventListener("change",()=>{const E=$("de");if(!E.hidden&&E.textContent==SRM&&cd($("fa").value))E.hidden=true});}
+if(document.getElementById("bf")){$("swp").onclick=()=>{const t=$("fa").value;$("fa").value=$("fb").value;$("fb").value=t};}
 // ---- Stops on the booking page ----
 // A route with stops is not sent straight to the request page: the visitor comes back to the booking page to confirm the details, and when the route has several stop options
 // (for example "Doha (DOH)" or "Dubai (DXB)") a small picker under the swap arrows lets them choose the stop they want.
@@ -335,6 +335,9 @@ $("stp2").onkeydown=e=>{const L=[...$("stp2").querySelectorAll(".sto")],i=L.inde
  else if(e.key=="Escape"){e.preventDefault();spOpen(false);$("stn").focus()}};
 document.addEventListener("click",e=>{if(!$("stp2").hidden&&!$("stw").contains(e.target))spOpen(false)});
 ["fa","fb"].forEach(i=>["input","change"].forEach(v=>$(i).addEventListener(v,spSync)));$("swp").addEventListener("click",spSync);$("ty").addEventListener("change",spSync);
+// ---- Fill the booking block from the saved trip ("Change" on the trip summary) ----
+function restoreBK(){if(!BK)return;
+  $("t4").children[0].click();$("fa").value=BK.from;$("fb").value=BK.to;MC.clear();Object.assign(DT,{dep:BK.dep||"",dep2:BK.dep2||"",ret:BK.ret||"",ret2:BK.ret2||""});$("fx").checked=BK.flex;$("ty").value=BK.trip=="Return"?"Round-trip":BK.trip;if(BK.a)setPx(BK.a,BK.k||0);if([...$("cb").options].some(o=>o.value==BK.cabin))$("cb").value=BK.cabin;ty();if(BK.trip=="Multi-city"){MC.clear();(BK.via||[]).forEach(x=>MC.put(x));if(!MC.n())MC.put("")}SP=BK.sp?{o:cd(BK.from),d:cd(BK.to),n:BK.sp.n,via:BK.sp.via,pick:BK.sp.pick==null?null:BK.sp.pick}:null;$("sn").hidden=true;spRender();setTimeout(()=>$("bk").scrollIntoView(),80)}
 // ---- Request-a-quote checks: every box must be filled; the first one that is not gets the guided callout ----
 const GCI={pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'};
 function gcClear(){document.querySelectorAll(".gc").forEach(e=>e.remove());document.querySelectorAll(".gh").forEach(e=>e.classList.remove("gh"));document.querySelectorAll("[data-gcd]").forEach(e=>{e.removeAttribute("aria-describedby");e.removeAttribute("data-gcd")})}
@@ -546,7 +549,7 @@ window.TY=null;
 const FAQ=[["How can your fares be up to 70% lower?","We negotiate private fares directly with airlines and in volume, so premium cabins can cost far less than the published market fare. Savings of up to 70% vary by route, date and availability."],["How long have you been in business?","For more than 20 years. In that time we have built lasting airline relationships and grown alongside the clients we serve."],["Are these genuine airline tickets?","Yes. Tickets are issued for the airline you choose, and your quote lists the fare rules before you commit."],["Can I change or cancel a booking?","Tickets can be changed within one year of the issue date, subject to seat availability. They are not refundable. Our Terms of Service set out the full ticket rules."],["How quickly will I get a quote?","Send your route and dates through the contact form. An advisor will reply with available fares within 24 hours."],["Do you book for assistants and families?","Yes. We can book for executive assistants, partners, family and groups, and keep every detail private."]];
 const faqH=o=>FAQ.map(([q,a],i)=>`<details${o=="all"||(o==1&&i==0)?" open":""}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
 $("ty-faq").innerHTML=faqH(1);$("tm-faq").innerHTML=faqH("all");
-$("ty-c6").innerHTML=$("lx-t6c").innerHTML;$("ty-c7").innerHTML=$("lx-t7c").innerHTML;   // clauses 6 and 7 are printed in full from the Terms, so they always match
+if($("lx-t6c")){$("ty-c6").innerHTML=$("lx-t6c").innerHTML;$("ty-c7").innerHTML=$("lx-t7c").innerHTML}   // pages that do not carry the Terms get the clauses printed in by the build   // clauses 6 and 7 are printed in full from the Terms, so they always match
 const tyAt=()=>new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 function tyShow(T){T.at=tyAt();window.TY=T;const nm=T.first?", "+T.first:"";
  if(T.k=="thanks"){const t=T.trip||{},it=(k,v)=>v?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:"";
@@ -797,11 +800,11 @@ function mgRender(note,mail){const has=!!REQ,f=$("edf");if(f)f.remove();$("mg-ed
  $("mg-pn-trip").innerHTML=mgRoute(t)+mgDetails(r)+`<div class="mg-strip"><span>Saved until ${dlong(r.exp)}</span><button type="button" class="mg-go" data-mg="edit">Edit Trip Details${ARW}</button></div>`;
  $("mg-pn-contact").innerHTML=mgContact(r);$("mg-pn-hist").appendChild($("mg-hs"));$("mg-hsw").hidden=true;hsRender();mgTab(MGTAB)}
 function mgTab(n){MGTAB=n;["trip","contact","hist"].forEach(k=>{const on=k==n,b=$("mgt-"+k);b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;$("mg-pn-"+k).hidden=!on})}
-$("mg-tabs").addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;const L=["trip","contact","hist"],i=L.indexOf(MGTAB),n=L[(i+(e.key=="ArrowRight"?1:-1)+L.length)%L.length];e.preventDefault();mgTab(n);$("mgt-"+n).focus()});
-function mgGo(edit){MGEDIT=!!edit;if(curRoute()=="manage")window.mgShow();else goTo("manage")}
+if(document.getElementById("mg-tabs")){$("mg-tabs").addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;const L=["trip","contact","hist"],i=L.indexOf(MGTAB),n=L[(i+(e.key=="ArrowRight"?1:-1)+L.length)%L.length];e.preventDefault();mgTab(n);$("mgt-"+n).focus()});}
+function mgGo(edit){MGEDIT=!!edit;if(curRoute()=="manage")window.mgShow();else{try{sessionStorage.setItem("ffc-mgedit",edit?"1":"")}catch(e){}goTo("manage")}}   // the Manage page is its own address: the wish to edit is kept across the page load
 function mgClose(){REQ=null;ACTREF=null;ACTKIND="";lastForget();MGTAB="trip";mgRender();$("mg-h").focus({preventScroll:true});scrollTo(0,0)}
 // Called each time the page is shown. A request already open stays; otherwise the last one opened on this device is loaded; otherwise the lookup box is shown.
-window.mgShow=async function(){const edit=MGEDIT,hist=MGH;MGEDIT=false;MGH=false;
+window.mgShow=async function(){let edit=MGEDIT;const hist=MGH;MGEDIT=false;MGH=false;try{if(sessionStorage.getItem("ffc-mgedit")){edit=true;sessionStorage.removeItem("ffc-mgedit")}}catch(e){}
  if(!REQ){const o=lastGet();if(o){$("mg-find").hidden=true;$("mg-view").hidden=true;$("mg-h").textContent="Loading your request";
    const r=await RQ.get(o.ref);if(r&&!r.limit){REQ=r;lastSet(r)}else if(!r)lastForget()}}
  if(hist&&REQ)MGTAB="hist";   // arrived by "No Reference ID?": show the history, even when a request is already open
@@ -1016,4 +1019,4 @@ $("tnext").onclick=()=>$("tcar").scrollBy({left:$("tcar").clientWidth*.8,behavio
 // hide an arrow when there is nothing further in that direction (the arrows' height is set in CSS: .fo)
 function tupd(){const c=$("tcar");$("tprev").disabled=c.scrollLeft<4;$("tnext").disabled=c.scrollLeft+c.clientWidth>=c.scrollWidth-4}
 $("tcar").addEventListener("scroll",tupd,{passive:true});addEventListener("resize",tupd);
-ty();rc();initTop();window.__rd=1;go();
+ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();

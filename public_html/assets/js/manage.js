@@ -408,11 +408,11 @@ function mgRender(note,mail){const has=!!REQ,f=$("edf");if(f)f.remove();$("mg-ed
  $("mg-pn-trip").innerHTML=mgRoute(t)+mgDetails(r)+`<div class="mg-strip"><span>Saved until ${dlong(r.exp)}</span><button type="button" class="mg-go" data-mg="edit">Edit Trip Details${ARW}</button></div>`;
  $("mg-pn-contact").innerHTML=mgContact(r);$("mg-pn-hist").appendChild($("mg-hs"));$("mg-hsw").hidden=true;hsRender();mgTab(MGTAB)}
 function mgTab(n){MGTAB=n;["trip","contact","hist"].forEach(k=>{const on=k==n,b=$("mgt-"+k);b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;$("mg-pn-"+k).hidden=!on})}
-$("mg-tabs").addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;const L=["trip","contact","hist"],i=L.indexOf(MGTAB),n=L[(i+(e.key=="ArrowRight"?1:-1)+L.length)%L.length];e.preventDefault();mgTab(n);$("mgt-"+n).focus()});
-function mgGo(edit){MGEDIT=!!edit;if(curRoute()=="manage")window.mgShow();else goTo("manage")}
+if(document.getElementById("mg-tabs")){$("mg-tabs").addEventListener("keydown",e=>{if(e.key!="ArrowRight"&&e.key!="ArrowLeft")return;const L=["trip","contact","hist"],i=L.indexOf(MGTAB),n=L[(i+(e.key=="ArrowRight"?1:-1)+L.length)%L.length];e.preventDefault();mgTab(n);$("mgt-"+n).focus()});}
+function mgGo(edit){MGEDIT=!!edit;if(curRoute()=="manage")window.mgShow();else{try{sessionStorage.setItem("ffc-mgedit",edit?"1":"")}catch(e){}goTo("manage")}}   // the Manage page is its own address: the wish to edit is kept across the page load
 function mgClose(){REQ=null;ACTREF=null;ACTKIND="";lastForget();MGTAB="trip";mgRender();$("mg-h").focus({preventScroll:true});scrollTo(0,0)}
 // Called each time the page is shown. A request already open stays; otherwise the last one opened on this device is loaded; otherwise the lookup box is shown.
-window.mgShow=async function(){const edit=MGEDIT,hist=MGH;MGEDIT=false;MGH=false;
+window.mgShow=async function(){let edit=MGEDIT;const hist=MGH;MGEDIT=false;MGH=false;try{if(sessionStorage.getItem("ffc-mgedit")){edit=true;sessionStorage.removeItem("ffc-mgedit")}}catch(e){}
  if(!REQ){const o=lastGet();if(o){$("mg-find").hidden=true;$("mg-view").hidden=true;$("mg-h").textContent="Loading your request";
    const r=await RQ.get(o.ref);if(r&&!r.limit){REQ=r;lastSet(r)}else if(!r)lastForget()}}
  if(hist&&REQ)MGTAB="hist";   // arrived by "No Reference ID?": show the history, even when a request is already open

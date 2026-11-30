@@ -69,7 +69,7 @@ def sub1(pat, rep, s):
 # use (DROP), plus its own start-up line (BOOT). Bundles are written by this script; do not edit them by hand.
 BLOCK_RE = re.compile(r"\n(?=\s*// ----)")
 JS_PARTS = BLOCK_RE.split(app)
-BOOT_LINE = "ty();rc();initTop();window.__rd=1;go();"
+BOOT_LINE = 'ty();rc();initTop();window.__rd=1;try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}go();'
 assert JS_PARTS[-1].rstrip().endswith(BOOT_LINE), "start-up line not found at the end of app.js"
 JS_PARTS[-1] = JS_PARTS[-1].rstrip()[:-len(BOOT_LINE)].rstrip()
 def jkey(part):
@@ -86,6 +86,7 @@ TYPES = {
     "services": (only(*CORE), "window.__rd=1;go();", set()),
     "listings": (only(*CORE, "Listings (routes near", "Listings rows", "Stops: filter", "Partner airline row", "Airport fields", "Dropdown wiring"), "window.__rd=1;go();", set()),
     "manage": (only(*CORE, "Manage booking side panel", "Modify request", "Manage Booking page", "Request History", "Airport fields", "Date helpers", "Passenger count helpers", "Phone: validation"), "window.__rd=1;go();", set()),
+    "contact": (only(*CORE, "Booking request and receipt", "Phone: validation", "Contact submit", "Contact page", "Thank-you", "Modify request", "Manage Booking page", "Airport fields", "Date helpers", "Passenger count helpers"), "rc();window.__rd=1;go();", {"thanks", "thanksm"}),
     "terms": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
     "privacy": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
 }
@@ -121,11 +122,25 @@ def strip_pages(s, active, extra=()):
     out.append(s[pos:])
     return "".join(out)
 
+def div_inner(s, id_):
+    """The inner HTML of the <div id=...> element (its own div tags balanced)."""
+    m = re.search(r'<div\b[^>]*\bid="%s"[^>]*>' % re.escape(id_), s)
+    depth, i = 1, m.end()
+    for t in re.finditer(r"<(/?)div\b", s[i:]):
+        depth += -1 if t.group(1) else 1
+        if depth == 0:
+            return s[i:i + t.start()]
+    raise SystemExit("unbalanced div " + id_)
+
 def finish(s, kind):
     """The generated page for page type `kind`: its own script bundle (and, once a type lists one, only its own sections)."""
     s = sub1(r"/assets/app\.js\?v=\w+", write_bundle(kind), s)
     if TYPES.get(kind, (0, 0, None))[2] is not None:
         s = strip_pages(s, kind, TYPES[kind][2])
+        # the thank-you pages print Terms clauses 6 and 7; where the Terms page is not on the page, they are written in here
+        for t, c in (("ty-c6", "lx-t6c"), ("ty-c7", "lx-t7c")):
+            if 'id="%s"' % t in s and 'id="%s"' % c not in s:
+                s = re.sub(r'(<div class="%s" id="%s">)(</div>)' % (t, t), lambda m: m.group(1) + div_inner(src, c) + m.group(2), s, count=1)
     return s
 
 def page(t, d, u, crumbs, show, noindex=False):
