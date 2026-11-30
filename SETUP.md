@@ -58,7 +58,7 @@ The job is safe to run every 15 minutes: it only works when something is due. Th
 
 ## 5. Check that it works
 
-**The easiest way: sign in to the admin page** (`/api/trips`, or the *Admin* link under *Management* in the footer of any page) with your `ADMIN_KEY`, then open **Monitoring** in the sidebar. It shows, in plain words and with a colour and a word for each, whether the background job, fares (Duffel), email, the newsletter (Mailchimp), photos (Unsplash) and Trustpilot invitations are working, and has a button for each of the checks below (*Check connection*, *Test a fare search*, *Send test email*, *Run now*, *Test photos*, *Download CSV*). The numbers are read fresh each time you open it or press *Refresh*, and no key ever appears in the address.
+**The easiest way: sign in to the admin page** (`https://flyfirstclass.com/api/trips`; there is no link to it on the site, so save the address) with your `ADMIN_KEY`, then open **Monitoring** in the sidebar. It shows, in plain words and with a colour and a word for each, whether the background job, fares (Duffel), email, the newsletter (Mailchimp), photos (Unsplash) and Trustpilot invitations are working, and has a button for each of the checks below (*Check connection*, *Test a fare search*, *Send test email*, *Run now*, *Test photos*, *Download CSV*). The numbers are read fresh each time you open it or press *Refresh*, and no key ever appears in the address.
 
 The older addresses below still work if you prefer them or have them bookmarked. Open these in a browser (use your `ADMIN_KEY` for `YOUR_KEY`):
 
