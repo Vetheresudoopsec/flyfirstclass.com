@@ -5,7 +5,7 @@ Run this after every change to public_html/index.html or public_html/assets/*.js
 It writes about/, services/, routes/, contact/, terms/, privacy-policy/ and airlines/<name>/ (each an index.html with its own
 title, description, canonical address and sharing tags), sitemap.xml, robots.txt, robots-test.txt and, once, og-image.png.
 """
-import re, os, sys, html, datetime
+import re, os, sys, html, datetime, hashlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public_html")
 SITE = "https://flyfirstclass.com"
 PATHS = {"home": "/", "about": "/about/", "services": "/services/", "listings": "/routes/",
@@ -63,6 +63,69 @@ def sub1(pat, rep, s):
     assert n == 1, pat
     return out
 
+# ---- Per-page scripts -------------------------------------------------------------------------------------------------------
+# assets/app.js is the one file to edit. It is made of blocks, each starting with a "// ----" comment. Home loads app.js as it is.
+# Every other page type gets its own bundle, assets/js/<type>.js: the same blocks in the same order, minus the ones that page does not
+# use (DROP), plus its own start-up line (BOOT). Bundles are written by this script; do not edit them by hand.
+BLOCK_RE = re.compile(r"\n(?=\s*// ----)")
+JS_PARTS = BLOCK_RE.split(app)
+BOOT_LINE = "ty();rc();initTop();window.__rd=1;go();"
+assert JS_PARTS[-1].rstrip().endswith(BOOT_LINE), "start-up line not found at the end of app.js"
+JS_PARTS[-1] = JS_PARTS[-1].rstrip()[:-len(BOOT_LINE)].rstrip()
+def jkey(part):
+    t = part.strip().split("\n")[0]
+    return re.sub(r"^// -+ ?", "", t)[:40] if t.startswith("// ----") else ("head" if t else "")
+JKEYS = [jkey(x) for x in JS_PARTS]
+# page type -> (names of blocks to leave out, start-up line, sections to keep besides its own and the two thank-you pages)
+def only(*keep):
+    """The set of blocks to leave out of a page's script: every block except those whose name starts with one of `keep`."""
+    return {k for k in JKEYS if k and not any(k.startswith(x) for x in keep)}
+CORE = ("head", "Bot checks", "Route data", "Newsletter", "Cookie and privacy", "Analytics", "Reference IDs", "No text cursor", "Accepted cards", "Listings menu")
+TYPES = {
+    "about": (only(*CORE), "window.__rd=1;go();", set()),
+    "services": (only(*CORE), "window.__rd=1;go();", set()),
+    "terms": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
+    "privacy": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
+}
+def bundle(kind):
+    drop, boot, _ = TYPES.get(kind, (set(), BOOT_LINE, set()))
+    for d in drop:
+        assert any(k.startswith(d) for k in JKEYS), "no script block starts with " + d
+    keep = [x for x, k in zip(JS_PARTS, JKEYS) if not any(k.startswith(d) for d in drop)]
+    return "\n".join(keep) + "\n" + boot + "\n"
+def write_bundle(kind):
+    js = bundle(kind)
+    v = hashlib.sha1(js.encode("utf-8")).hexdigest()[:10]
+    os.makedirs(os.path.join(ROOT, "assets", "js"), exist_ok=True)
+    open(os.path.join(ROOT, "assets", "js", kind + ".js"), "w", encoding="utf-8").write(js)
+    return "/assets/js/%s.js?v=%s" % (kind, v)
+
+def strip_pages(s, active, extra=()):
+    """Removes the other pages' sections, so each address carries only its own content (one h1, no copy of the whole site)."""
+    keep = {active} | set(extra)
+    out, pos = [], 0
+    for m in re.finditer(r'<section class="pg" id="p-(\w+)"( hidden)?>', s):
+        if m.start() < pos or m.group(1) in keep:
+            continue
+        depth, i = 1, m.end()
+        for t in re.finditer(r"<(/?)section\b", s[i:]):
+            depth += -1 if t.group(1) else 1
+            if depth == 0:
+                end = s.index(">", i + t.start()) + 1
+                break
+        else:
+            raise SystemExit("unbalanced section " + m.group(1))
+        out.append(s[pos:m.start()]); pos = end
+    out.append(s[pos:])
+    return "".join(out)
+
+def finish(s, kind):
+    """The generated page for page type `kind`: its own script bundle (and, once a type lists one, only its own sections)."""
+    s = sub1(r"/assets/app\.js\?v=\w+", write_bundle(kind), s)
+    if TYPES.get(kind, (0, 0, None))[2] is not None:
+        s = strip_pages(s, kind, TYPES[kind][2])
+    return s
+
 def page(t, d, u, crumbs, show, noindex=False):
     """index.html with its own title, description, canonical address, sharing tags and breadcrumb, showing section `show`.
     crumbs: the breadcrumb after Home, as (name, address) pairs."""
@@ -89,7 +152,7 @@ def page(t, d, u, crumbs, show, noindex=False):
 def make(k):
     t, d = P[k]
     u = SITE + PATHS[k]
-    return page(t, d, u, [(CRUMB[k], u)], k, k in NOINDEX)
+    return finish(page(t, d, u, [(CRUMB[k], u)], k, k in NOINDEX), k)
 
 def make_air(a):
     n, slug = a[0], a[1]
@@ -98,7 +161,7 @@ def make_air(a):
     d = "Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience. Request a free quote." % n
     u = "%s/airlines/%s/" % (SITE, slug)
     s = page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
-    return sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s)
+    return finish(sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s), "airline")
 
 for k in PATHS:
     if k == "home":
