@@ -105,6 +105,16 @@ def write_bundle(kind):
     open(os.path.join(ROOT, "assets", "js", kind + ".js"), "w", encoding="utf-8").write(js)
     return "/assets/js/%s.js?v=%s" % (kind, v)
 
+def section_span(s, id_):
+    """Where <section class="pg" id="p-ID"...> starts and where its matching </section> ends (sections inside it are balanced)."""
+    m = re.search(r'<section class="pg" id="p-%s"[^>]*>' % re.escape(id_), s)
+    depth, i = 1, m.end()
+    for t in re.finditer(r"<(/?)section\b", s[i:]):
+        depth += -1 if t.group(1) else 1
+        if depth == 0:
+            return m.start(), s.index(">", i + t.start()) + 1
+    raise SystemExit("unbalanced section " + id_)
+
 def strip_pages(s, active, extra=()):
     """Removes the other pages' sections, so each address carries only its own content (one h1, no copy of the whole site)."""
     keep = {active} | set(extra)
@@ -160,7 +170,8 @@ def finish(s, kind, slug=None):
     if TYPES.get(kind, (0, 0, None))[2] is not None:
         s = strip_pages(s, kind, TYPES[kind][2])
         if "home" in TYPES[kind][2]:
-            s = re.sub(r'<section class="pg" id="p-home" hidden>.*?</section>', lambda m: air_home_stub(kind == "airline"), s, count=1, flags=re.S)
+            a, z = section_span(s, "home")   # the whole home section (it has sections of its own inside), not up to the first </section>
+            s = s[:a] + air_home_stub(kind == "airline") + s[z:]
         # the thank-you pages print Terms clauses 6 and 7; where the Terms page is not on the page, they are written in here
         for t, c in (("ty-c6", "lx-t6c"), ("ty-c7", "lx-t7c")):
             if 'id="%s"' % t in s and 'id="%s"' % c not in s:
@@ -231,6 +242,12 @@ def page(t, d, u, crumbs, show, noindex=False):
         s = s.replace('<link rel="canonical"', '<meta name="robots" content="noindex,follow">\n<link rel="canonical"', 1)
     s = sub1(r'<section class="pg" id="p-home">', '<section class="pg" id="p-home" hidden>', s)
     s = sub1(r'<section class="pg" id="p-%s" hidden>' % show, '<section class="pg" id="p-%s">' % show, s)
+    # the heading of the page shown is the h1; Home's own heading (an h1 already) goes back to an h2 on the pages that are not Home
+    a = s.index('<section class="pg" id="p-%s">' % show)
+    z = s.index("</section>", a)
+    seg = re.sub(r"<h2 data-h1([^>]*)>(.*?)</h2>", r"<h1 data-h1\1>\2</h1>", s[a:z], count=1, flags=re.S)
+    s = s[:a] + seg + s[z:]
+    s = re.sub(r"<h1 data-h1>(Save Up to 70% on Business and First Class Airfares\.)</h1>", r"<h2 data-h1>\1</h2>", s, count=1)
     return s
 
 def make(k):

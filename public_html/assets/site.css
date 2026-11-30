@@ -1025,6 +1025,7 @@ header .mp a:hover,header .mp a:focus-visible,body[data-pg=manage] header .mp a:
 header .mp a.mp-ov{font-size:1.25rem;font-weight:500;margin-bottom:30px}
 .mp-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px}
 .mp h3{margin:0 0 14px;font-size:1.125rem;font-weight:500;color:var(--ink)}
+.mp .mph{margin:0 0 14px;font-size:1.125rem;font-weight:500;letter-spacing:-.01em;line-height:1.12;color:var(--ink)}
 .mp ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 @media(max-width:900px){
  .mn{flex-wrap:wrap;width:100%}
@@ -1034,6 +1035,7 @@ header .mp a.mp-ov{font-size:1.25rem;font-weight:500;margin-bottom:30px}
  header .mp a.mp-ov{margin-bottom:14px}
  .mp-g{grid-template-columns:1fr 1fr;gap:20px 16px}
  .mp h3{font-size:1rem;margin-bottom:10px}
+.mp .mph{font-size:1rem;margin-bottom:10px}
  header .mp a{font-size:.92rem}
  .mp ul{gap:9px}
 }
