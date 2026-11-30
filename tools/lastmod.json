@@ -1,0 +1,102 @@
+{
+ "/": {
+  "date": "2026-11-30",
+  "hash": "a79d46de5661"
+ },
+ "/about/": {
+  "date": "2026-11-30",
+  "hash": "481b3694dc50"
+ },
+ "/airlines/air-france/": {
+  "date": "2026-10-27",
+  "hash": "b2d7e85b4dab"
+ },
+ "/airlines/air-new-zealand/": {
+  "date": "2026-10-27",
+  "hash": "8bd8b34ded7b"
+ },
+ "/airlines/all-nippon-airways/": {
+  "date": "2026-10-27",
+  "hash": "e97e06069d9a"
+ },
+ "/airlines/british-airways/": {
+  "date": "2026-10-27",
+  "hash": "8ba381f7fea9"
+ },
+ "/airlines/cathay-pacific/": {
+  "date": "2026-10-27",
+  "hash": "42b209a933ee"
+ },
+ "/airlines/emirates/": {
+  "date": "2026-10-27",
+  "hash": "61a04aa92369"
+ },
+ "/airlines/etihad/": {
+  "date": "2026-10-27",
+  "hash": "fd6082c9f08a"
+ },
+ "/airlines/iberia/": {
+  "date": "2026-10-27",
+  "hash": "c6d4181ca22a"
+ },
+ "/airlines/japan-airlines/": {
+  "date": "2026-10-27",
+  "hash": "dfb794e1c020"
+ },
+ "/airlines/klm/": {
+  "date": "2026-10-27",
+  "hash": "92dfb73920eb"
+ },
+ "/airlines/lufthansa/": {
+  "date": "2026-10-27",
+  "hash": "b7ce40514810"
+ },
+ "/airlines/qantas/": {
+  "date": "2026-10-27",
+  "hash": "6edfeefa94dc"
+ },
+ "/airlines/qatar-airways/": {
+  "date": "2026-10-27",
+  "hash": "c8e10f1ce99a"
+ },
+ "/airlines/singapore-airlines/": {
+  "date": "2026-10-27",
+  "hash": "e6bb7c2de360"
+ },
+ "/airlines/south-african-airways/": {
+  "date": "2026-10-27",
+  "hash": "0ebdc51255d4"
+ },
+ "/airlines/swiss/": {
+  "date": "2026-10-27",
+  "hash": "e218943fb4c5"
+ },
+ "/airlines/thai-airways/": {
+  "date": "2026-10-27",
+  "hash": "3c9f13467643"
+ },
+ "/airlines/virgin-atlantic/": {
+  "date": "2026-10-27",
+  "hash": "a3820d4dae3a"
+ },
+ "/contact/": {
+  "date": "2026-11-30",
+  "hash": "7f5b3867d8bc"
+ },
+ "/privacy-policy/": {
+  "date": "2026-11-30",
+  "hash": "17f1f7672cf8"
+ },
+ "/routes/": {
+  "date": "2026-11-30",
+  "hash": "470f8540c794"
+ },
+ "/services/": {
+  "date": "2026-11-30",
+  "hash": "3f93b6b9597d"
+ },
+ "/terms/": {
+  "date": "2026-11-30",
+  "hash": "3f9fedfe0f34"
+ }
+}

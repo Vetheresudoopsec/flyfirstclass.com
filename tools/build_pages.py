@@ -273,6 +273,9 @@ def make_air(a):
     t = "%s Business & First Class Fares | Fly First Class" % n
     if len(t) > 60: t = t.replace(" | Fly First Class", "")   # keep titles within about 60 characters so search results do not cut them off
     d = "Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience. Request a free quote." % n
+    for old_, new_ in (("years of experience", "years' experience"), ("Business and first class", "Business & first class"), ("Request a free quote.", "Get a free quote.")):
+        if len(d) <= 155: break   # same steps as airDesc() in app.js: only as many as the name needs
+        d = d.replace(old_, new_)
     u = "%s/airlines/%s/" % (SITE, slug)
     s = page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
     return finish(sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s), "airline", slug)
@@ -296,17 +299,78 @@ for a in AIRS:
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(make_air(a))
 
-# lastmod = the day the site's content last changed (last commit touching index.html), not the day of this build:
-# search engines stop trusting lastmod when every URL claims to have changed on every run.
-import subprocess
+# ---- Sitemap dates ------------------------------------------------------------------------------------------------------------
+# Each page's <lastmod> is the day that page's own source last changed: its section of index.html and its title and description (airline pages:
+# the airline's entry in the data tables). tools/lastmod.json keeps, for every address, a fingerprint of that source and the date it was first seen;
+# a changed fingerprint gets today's date, an unchanged one keeps its old date. When an address is not in the file yet, its date is worked out from
+# the git history (the newest commit after which the source is the way it is now).
+import subprocess, json as _json
+LASTMOD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lastmod.json")
+SECTION_ID = {"home": "home", "about": "about", "services": "services", "listings": "listings", "contact": "contact", "terms": "terms", "privacy": "privacy"}
+def page_fingerprints(html_text, app_text):
+    area = html_text + "\n" + app_text
+    out = {}
+    for k, sid in SECTION_ID.items():
+        try:
+            a, z = section_span(html_text, sid); sec = html_text[a:z]
+        except Exception:
+            sec = ""
+        sec = re.sub(r"/assets/[\w./-]+\?v=\w+", "", sec)
+        m = re.search(r'\b%s:\["[^"]*","[^"]*"\]' % k, area)
+        out[PATHS[k]] = hashlib.sha1((sec + "\n" + (m.group(0) if m else "")).encode("utf-8")).hexdigest()[:12]
+    for a_ in AIRS:
+        slug = a_[1]
+        line = re.search(r'^"%s":\{.*$' % re.escape(slug), area, re.M)
+        row = re.search(r'\["[^"\\]*","%s"[^\]]*\]' % re.escape(slug), area)
+        out["/airlines/%s/" % slug] = hashlib.sha1(((line.group(0) if line else "") + "\n" + (row.group(0) if row else "")).encode("utf-8")).hexdigest()[:12]
+    return out
+def git_text(rev, path):
+    try:
+        return subprocess.check_output(["git", "show", "%s:%s" % (rev, path)], cwd=os.path.join(ROOT, ".."), text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return ""
+def seed_dates(current, today_):
+    """For addresses not in lastmod.json: the date of the newest commit after which the page's source is as it is now."""
+    dates = {u: None for u in current}
+    try:
+        log = subprocess.check_output(["git", "log", "--format=%H %cs", "-n", "300", "--", "public_html/index.html", "public_html/assets/app.js"],
+                                      cwd=os.path.join(ROOT, ".."), text=True).split("\n")
+    except Exception:
+        log = []
+    commits = [l.split() for l in log if l.strip()]
+    prev_date = today_   # the date of the commit (or the working copy) that came after the one being looked at
+    first = True
+    for h_, d_ in commits:
+        fp = page_fingerprints(git_text(h_, "public_html/index.html"), git_text(h_, "public_html/assets/app.js"))
+        for u, cur in current.items():
+            if dates[u] is None and fp.get(u) != cur:
+                dates[u] = prev_date if not first else today_   # first: the working copy already differs from the last commit
+        first = False
+        prev_date = d_
+        if all(v is not None for v in dates.values()):
+            break
+    for u in dates:
+        if dates[u] is None:
+            dates[u] = commits[-1][1] if commits else today_
+    return dates
+_today = datetime.date.today().isoformat()
+_cur = page_fingerprints(src, app)
 try:
-    today = subprocess.check_output(["git", "log", "-1", "--format=%cs", "--", "public_html/index.html"],
-                                    cwd=os.path.join(ROOT, ".."), text=True).strip() or datetime.date.today().isoformat()
+    _saved = _json.load(open(LASTMOD))
 except Exception:
-    today = datetime.date.today().isoformat()
-
-urls = "".join("<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, PATHS[k], today) for k in PATHS if k not in NOINDEX)
-urls += "".join("<url><loc>%s/airlines/%s/</loc><lastmod>%s</lastmod></url>\n" % (SITE, a[1], today) for a in AIRS)
+    _saved = {}
+_missing = {u: f for u, f in _cur.items() if u not in _saved}
+_seeded = seed_dates(_missing, _today) if _missing else {}
+_new_saved = {}
+for u, f in _cur.items():
+    if u in _saved:
+        _new_saved[u] = _saved[u] if _saved[u]["hash"] == f else {"hash": f, "date": _today}
+    else:
+        _new_saved[u] = {"hash": f, "date": _seeded[u]}
+if _new_saved != _saved:
+    open(LASTMOD, "w").write(_json.dumps(_new_saved, indent=1, sort_keys=True) + "\n")
+urls = "".join("<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n" % (SITE, PATHS[k], _new_saved[PATHS[k]]["date"]) for k in PATHS if k not in NOINDEX)
+urls += "".join("<url><loc>%s/airlines/%s/</loc><lastmod>%s</lastmod></url>\n" % (SITE, a[1], _new_saved["/airlines/%s/" % a[1]]["date"]) for a in AIRS)
 open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
 open(os.path.join(ROOT, "robots.txt"), "w").write("User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n" % SITE)
 open(os.path.join(ROOT, "robots-test.txt"), "w").write("# Test site: keep out of search engines\nUser-agent: *\nDisallow: /\n")
