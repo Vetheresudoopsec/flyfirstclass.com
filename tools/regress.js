@@ -5,7 +5,7 @@
 // (needs the "playwright" package, which the cloud sessions have; run from the repo root)
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
-const ROOT = path.join(__dirname, "..", "public_html");
+const ROOT = process.env.SITE_ROOT || path.join(__dirname, "..", "public_html");   // SITE_ROOT lets a saved copy of the site (git worktree) be measured the same way
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".xml": "text/xml", ".txt": "text/plain" };
 const srv = http.createServer((q, r) => {
   let u = decodeURIComponent(q.url.split("?")[0]);
@@ -53,6 +53,8 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       fareCards: document.querySelectorAll(".ap-fc").length,
       fareRowsInPage: document.querySelectorAll("#fares .fs-r").length,
       customDropdowns: document.querySelectorAll(".dd").length,
+      listingRows: document.querySelectorAll("#lg .lr").length,
+      listingChips: document.getElementById("ch") ? document.getElementById("ch").children.length : null,
       nav: [...document.querySelectorAll("nav a[data-n]")].map(a => a.dataset.n).join(","),
       cookieBannerShown: document.getElementById("cnb") ? !document.getElementById("cnb").hidden : null,
     }));

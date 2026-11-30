@@ -84,6 +84,7 @@ CORE = ("head", "Bot checks", "Route data", "Newsletter", "Cookie and privacy", 
 TYPES = {
     "about": (only(*CORE), "window.__rd=1;go();", set()),
     "services": (only(*CORE), "window.__rd=1;go();", set()),
+    "listings": (only(*CORE, "Listings (routes near", "Listings rows", "Stops: filter", "Partner airline row"), "window.__rd=1;go();", set()),
     "terms": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
     "privacy": (only(*CORE, "Legal pages"), "window.__rd=1;go();", set()),
 }
