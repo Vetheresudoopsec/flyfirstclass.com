@@ -165,7 +165,13 @@ if(document.getElementById("bf")){$("swp").onclick=()=>{const t=$("fa").value;$(
 // ---- Contact page: the message box hint follows the trip ----
 // Message box hint follows the trip: one wording when a route is chosen (the trip summary box is showing), another (with a booking page link) when it is not.
 {const m=$("m"),rc=$("rc");if(m&&rc){const PH_T="Anything else we should know? Tell us about flexible dates, a preferred airline, seat or cabin preferences, or any special assistance you need.";const w=document.createElement("div");w.className="mw";m.parentNode.insertBefore(w,m);w.appendChild(m);const ov=document.createElement("div");ov.className="mph";ov.id="mph";m.setAttribute("aria-describedby","mph");ov.innerHTML='Need help or have a question? Ask us anything here. If you would like a quote, please choose your route on the <a href="/#bk" tabindex="-1">booking page</a>.';w.appendChild(ov);const sbt=document.querySelector("#cf button[type=submit]");const pad=()=>{const c=getComputedStyle(m);ov.style.padding=c.paddingTop+" "+c.paddingRight+" "+c.paddingBottom+" "+c.paddingLeft;ov.style.border=c.borderTopWidth+" solid transparent";ov.style.font=c.font;ov.style.lineHeight=c.lineHeight;ov.style.letterSpacing=c.letterSpacing};let none=true;const vis=()=>{ov.hidden=!(none&&!m.value)};const upd=()=>{const t=!rc.hidden&&rc.textContent.trim();none=!t;m.placeholder=t?PH_T:"";pad();vis();if(sbt&&!sbt.disabled)sbt.textContent=t?"Send My Request":"Send"};window.ffcHint=upd;upd();addEventListener("resize",pad);m.addEventListener("input",vis);setInterval(vis,400);ov.querySelector("a").addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();if(location.pathname.replace(/index\.html$/,"").replace(/\/*$/,"/")==="/"){const b=$("bk");if(b)b.scrollIntoView({behavior:"smooth",block:"center"})}else location.href="/#bk"});new MutationObserver(upd).observe(rc,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true,characterData:true})}}
-try{if(curRoute()=="contact"){const a=sessionStorage.getItem("ffc-air");if(a){sessionStorage.removeItem("ffc-air");const m=document.getElementById("m");if(m&&!m.value.trim())m.value=a+" Preferred"}}}catch(e){}   // arrived from an airline page quote box
+// What another page left for the Contact page: the airline named in an airline page's quote box, or the request an "Ask about your request" button was pressed for.
+function applyContactHints(){if(curRoute()!="contact")return;
+ try{const a=sessionStorage.getItem("ffc-air");if(a){sessionStorage.removeItem("ffc-air");const m=document.getElementById("m");if(m&&!m.value.trim())m.value=a+" Preferred"}}catch(e){}
+ let v=null;try{v=JSON.parse(sessionStorage.getItem("ffc-act")||"null");sessionStorage.removeItem("ffc-act")}catch(e){}
+ if(!v)return;
+ if(!v.r){ACTREF=null;ACTKIND="";$("m").value=v.m||"";return}
+ ACTREF=v.r.ref;ACTKIND=v.k;setBK(bkOf(v.r));fillContact(v.r.contact);$("m").value=(v.m?v.m+" ":"")+"Reference: "+v.r.ref}
 // ---- Phone: validation and ITU country selector ----
 const LP=window.libphonenumber||null,FB={US:1,CA:1,GB:44,AU:61,NZ:64,SG:65,HK:852,AE:971,JP:81,FR:33,DE:49,IN:91,CN:86,CH:41,IT:39,ES:34,QA:974,SA:966,ZA:27,BR:55,MX:52};
 const cc=c=>LP?LP.getCountryCallingCode(c):FB[c],ISO=LP?LP.getCountries():Object.keys(FB),RN=new Intl.DisplayNames(["en"],{type:"region"}),CN=c=>{try{return RN.of(c)}catch(e){return c}};
@@ -180,6 +186,7 @@ function pin(){const v=$("p").value.trim();if(!/^(\+|00)/.test(v))return;const w
  if(LP&&c&&n)$("p").value=n.formatNational()}
 const phReq=()=>!!BK&&!ACTREF;   // a quote request: a trip is attached and it is not a change to an existing request. A plain message or a change keeps the phone optional.
 function phSync(){const r=phReq();$("p").placeholder=r?"Phone number":"Phone number (optional)";$("p").setAttribute("aria-required",String(r))}
+var CFPH=false;   // the contact form sets this once an AI assistant has been asked for the phone number
 function vp(force){phSync();const raw=$("p").value.trim();let e="";
  if(!raw&&CFPH&&gAgent())return true;   // an AI assistant already asked for the number: leave the request to send without it (and the message where it is)
  if(!raw){if(phReq()&&(force||!$("pe").hidden))e="Please enter your phone number so your advisor can reach you about your quote."}
@@ -211,7 +218,7 @@ function cfCheck(noPhoneOk){const bad=[];
  return bad}
 $("cf").addEventListener("input",e=>{const el=e.target;if(!el.classList||!el.classList.contains("bad"))return;
  if(el.id=="p"){if($("pe").hidden)cfMark(el,false)}else if(el.value.trim()&&(el.id!="e"||el.checkValidity()))cfMark(el,false)});
-var CFPH=false;const AGPH="Please add the traveller's phone number so their advisor can call them about fares. If you are an AI assistant and do not have a number, select the send button again to send the request without one.";
+const AGPH="Please add the traveller's phone number so their advisor can call them about fares. If you are an AI assistant and do not have a number, select the send button again to send the request without one.";
 $("cf").onsubmit=async e=>{e.preventDefault();
  // The phone number is required from people. An AI assistant is asked for it once (AGPH) and may then send without it.
  let ag=0;if(!$("p").value.trim()&&phReq()){try{if(await gToken(1))ag=gAgent()}catch(x){}}
@@ -253,7 +260,7 @@ function tyShow(T){T.at=tyAt();window.TY=T;const nm=T.first?", "+T.first:"";
   $("ty-at").textContent="Sent "+T.at+". Save your reference ID before you leave this page."}
  else{$("tm-nm").textContent=nm;$("tm-em").textContent=T.email;$("tm-at").textContent="Sent "+T.at;$("tm-q").hidden=!!T.act}   // a message about an existing request already has its ID, so it is not asked about a quote
  history.pushState(null,"","#"+T.k);go();$(T.k=="thanks"?"ty-h":"tm-h").focus({preventScroll:true})}
-document.addEventListener("click",e=>{if(!e.target.closest("[data-quote]"))return;e.preventDefault();hs("pushState",RP.home,"home");go();$("t4").children[0].click();setTimeout(()=>{$("fa").scrollIntoView({block:"center"});$("fa").focus()},60)});
+document.addEventListener("click",e=>{if(!e.target.closest("[data-quote]"))return;e.preventDefault();if(!here("home")){fillLater({k:"focus"});return}hs("pushState",RP.home,"home");go();$("t4").children[0].click();setTimeout(()=>{$("fa").scrollIntoView({block:"center"});$("fa").focus()},60)});
 // ---- Newsletter: a section on the home page and one quiet prompt that can appear on any page ----
 // The prompt first appears after about 90 seconds on the site (time in a hidden tab does not count), on whichever page the visitor is on. Once it is up it stays
 // in its corner as they move between pages, and after a reload in the same tab, until they close it or subscribe. It steps aside (and returns) while the cookie notice is
@@ -396,6 +403,7 @@ function fillContact(c){c=c||{};$("fn").value=c.first||"";$("mn").value=c.middle
  if(c.phone){$("p").value=c.phone;pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
 // Buttons that ask the advisor something about the open request (Upgrade, Check In on the Manage Booking page) fill in the contact form and open it.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act,msg=a.dataset.msg||"";
+  if(!document.getElementById("cf")){try{sessionStorage.setItem("ffc-act",JSON.stringify(REQ?{k,m:msg,r:{ref:REQ.ref,created:REQ.created,trip:REQ.trip,contact:REQ.contact}}:{m:msg}))}catch(e){}return}   // Contact is its own page: the Contact page picks this up when it opens
   if(!REQ){ACTREF=null;ACTKIND="";$("m").value=msg;return}
   ACTREF=REQ.ref;ACTKIND=k;setBK(bkOf(REQ));fillContact(REQ.contact);$("m").value=(msg?msg+" ":"")+"Reference: "+REQ.ref;return}
  const g=e.target.closest("[data-mg]");
@@ -525,4 +533,4 @@ function payE(i){i.replaceWith(Object.assign(document.createElement("span"),{tex
  mn.querySelector(".mp").addEventListener("click",e=>{if(e.target.closest("a"))set(false)});
  addEventListener("resize",()=>set(false));
 })();
-rc();window.__rd=1;go();
+rc();window.__rd=1;try{applyContactHints()}catch(e){}go();

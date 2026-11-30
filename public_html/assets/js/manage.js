@@ -164,6 +164,7 @@ function pin(){const v=$("p").value.trim();if(!/^(\+|00)/.test(v))return;const w
  if(LP&&c&&n)$("p").value=n.formatNational()}
 const phReq=()=>!!BK&&!ACTREF;   // a quote request: a trip is attached and it is not a change to an existing request. A plain message or a change keeps the phone optional.
 function phSync(){const r=phReq();$("p").placeholder=r?"Phone number":"Phone number (optional)";$("p").setAttribute("aria-required",String(r))}
+var CFPH=false;   // the contact form sets this once an AI assistant has been asked for the phone number
 function vp(force){phSync();const raw=$("p").value.trim();let e="";
  if(!raw&&CFPH&&gAgent())return true;   // an AI assistant already asked for the number: leave the request to send without it (and the message where it is)
  if(!raw){if(phReq()&&(force||!$("pe").hidden))e="Please enter your phone number so your advisor can reach you about your quote."}
@@ -317,6 +318,7 @@ function fillContact(c){c=c||{};$("fn").value=c.first||"";$("mn").value=c.middle
  if(c.phone){$("p").value=c.phone;pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
 // Buttons that ask the advisor something about the open request (Upgrade, Check In on the Manage Booking page) fill in the contact form and open it.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act,msg=a.dataset.msg||"";
+  if(!document.getElementById("cf")){try{sessionStorage.setItem("ffc-act",JSON.stringify(REQ?{k,m:msg,r:{ref:REQ.ref,created:REQ.created,trip:REQ.trip,contact:REQ.contact}}:{m:msg}))}catch(e){}return}   // Contact is its own page: the Contact page picks this up when it opens
   if(!REQ){ACTREF=null;ACTKIND="";$("m").value=msg;return}
   ACTREF=REQ.ref;ACTKIND=k;setBK(bkOf(REQ));fillContact(REQ.contact);$("m").value=(msg?msg+" ":"")+"Reference: "+REQ.ref;return}
  const g=e.target.closest("[data-mg]");

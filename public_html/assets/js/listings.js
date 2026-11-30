@@ -563,6 +563,7 @@ function fillContact(c){c=c||{};$("fn").value=c.first||"";$("mn").value=c.middle
  if(c.phone){$("p").value=c.phone;pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
 // Buttons that ask the advisor something about the open request (Upgrade, Check In on the Manage Booking page) fill in the contact form and open it.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act,msg=a.dataset.msg||"";
+  if(!document.getElementById("cf")){try{sessionStorage.setItem("ffc-act",JSON.stringify(REQ?{k,m:msg,r:{ref:REQ.ref,created:REQ.created,trip:REQ.trip,contact:REQ.contact}}:{m:msg}))}catch(e){}return}   // Contact is its own page: the Contact page picks this up when it opens
   if(!REQ){ACTREF=null;ACTKIND="";$("m").value=msg;return}
   ACTREF=REQ.ref;ACTKIND=k;setBK(bkOf(REQ));fillContact(REQ.contact);$("m").value=(msg?msg+" ":"")+"Reference: "+REQ.ref;return}
  const g=e.target.closest("[data-mg]");
@@ -616,7 +617,7 @@ const AIRL=["Singapore Airlines","Emirates","Etihad","Qatar Airways","Cathay Pac
 // ---- Route shortcuts: open Listings for a route, or the booking block for an around-the-world trip ----
 function goRoute(o,oc,d,dn){LO={code:o,city:oc};LG=true;LI=true;if(d)N[d]=N[d]||dn;$("la").value=oc+" ("+o+")";$("lb").value=d?dn+" ("+d+")":"";LV="all";[...$("ch").children].forEach((b,i)=>b.classList.toggle("on",i==0));goTo("listings");loadL(d||"")}
 function rtwFill(c,city){N[c]=N[c]||city;$("ty").value="Multi-city";ty();$("fa").value=city+" ("+c+")";goTo("home");setTimeout(()=>{$("bf").scrollIntoView({behavior:"smooth",block:"center"});try{$("fb").focus({preventScroll:true})}catch(e){}},80)}
-function goRTW(){const g=TO||LO;if(!g)return;if(!here("home")){fillLater({k:"rtw",a:[g.code,g.city]});return}rtwFill(g.code,g.city)}
+function goRTW(){const g=(typeof TO!="undefined"&&TO)||LO;if(!g)return;if(!here("home")){fillLater({k:"rtw",a:[g.code,g.city]});return}rtwFill(g.code,g.city)}
 function applyFill(){let v=null;try{v=JSON.parse(sessionStorage.getItem("ffc-fill")||"null");sessionStorage.removeItem("ffc-fill")}catch(e){}   // what another page left for the booking block
- if(v&&v.k=="pick")pickRoute(...v.a);else if(v&&v.k=="rtw")rtwFill(...v.a)}
+ if(v&&v.k=="pick")pickRoute(...v.a);else if(v&&v.k=="rtw")rtwFill(...v.a);else if(v&&v.k=="focus"){$("t4").children[0].click();setTimeout(()=>{$("fa").scrollIntoView({block:"center"});$("fa").focus()},60)}}
 ty();rc();window.__rd=1;go();

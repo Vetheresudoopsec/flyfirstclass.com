@@ -4,6 +4,7 @@
 //   NODE_PATH=$(npm root -g) node tools/lint_bundles.js
 const { ESLint } = require("eslint"), fs = require("fs"), path = require("path");
 const A = path.join(__dirname, "..", "public_html", "assets");
+let ALLOW = {}; try { ALLOW = JSON.parse(fs.readFileSync(path.join(__dirname, "lint-allow.json"), "utf8")); } catch (e) {}   // names already reviewed per bundle
 let globals = {};
 try { globals = require(path.join(require.resolve("eslint").replace(/eslint[\\/].*$/, ""), "globals")).browser; } catch (e) {}
 (async () => {
@@ -21,7 +22,7 @@ try { globals = require(path.join(require.resolve("eslint").replace(/eslint[\\/]
   }
   let bad = 0;
   for (const [n, v] of Object.entries(out)) {
-    const extra = v.undef.filter(x => !base.has(x));
+    const extra = v.undef.filter(x => !base.has(x) && !(ALLOW[path.basename(n, ".js")] || []).includes(x));
     if (v.fatal.length) { console.log(n, "PARSE ERROR", v.fatal[0]); bad++; }
     else if (n !== "app.js") { console.log(n.padEnd(22), extra.length ? "MISSING: " + extra.join(", ") : "ok"); if (extra.length) bad++; }
   }

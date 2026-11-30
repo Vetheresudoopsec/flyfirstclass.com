@@ -4,6 +4,7 @@
 Run this after every change to public_html/index.html or public_html/assets/*.js:   python3 tools/build_pages.py
 It writes about/, services/, routes/, contact/, terms/, privacy-policy/ and airlines/<name>/ (each an index.html with its own
 title, description, canonical address and sharing tags), sitemap.xml, robots.txt, robots-test.txt and, once, og-image.png.
+It also writes assets/js/<page>.js (each page type's own script, made from assets/app.js) and gives each page only its own section.
 """
 import re, os, sys, html, datetime, hashlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public_html")
@@ -70,10 +71,10 @@ def sub1(pat, rep, s):
 BLOCK_RE = re.compile(r"\n(?=\s*// ----)")
 JS_PARTS = BLOCK_RE.split(app)
 RESTORE = 'try{if(sessionStorage.getItem("ffc-restore")){sessionStorage.removeItem("ffc-restore");restoreBK()}}catch(e){}'
-def boot(ty=False, rc=False, top=False, restore=False, fill=False):
+def boot(ty=False, rc=False, top=False, restore=False, fill=False, contact=False):
     """The start-up line at the end of a bundle: only the parts whose blocks the bundle has."""
-    return ("ty();" if ty else "") + ("rc();" if rc else "") + ("initTop();" if top else "") + "window.__rd=1;" + (RESTORE if restore else "") + "go();" + ("try{applyFill()}catch(e){}" if fill else "")
-BOOT_LINE = boot(True, True, True, True, True)
+    return ("ty();" if ty else "") + ("rc();" if rc else "") + ("initTop();" if top else "") + "window.__rd=1;" + (RESTORE if restore else "") + ("try{applyContactHints()}catch(e){}" if contact else "") + "go();" + ("try{applyFill()}catch(e){}" if fill else "")
+BOOT_LINE = boot(True, True, True, True, True, True)
 assert JS_PARTS[-1].rstrip().endswith(BOOT_LINE), "start-up line not found at the end of app.js"
 JS_PARTS[-1] = JS_PARTS[-1].rstrip()[:-len(BOOT_LINE)].rstrip()
 def jkey(part):
@@ -92,7 +93,7 @@ TYPES = {
     "services": (only(*CORE), boot(), set()),
     "listings": (only(*CORE, *BOOK, "Listings (routes near", "Listings rows", "Destination photo cache", "Listings filter chips", "Stops: filter", "Partner airline row", "Route shortcuts"), boot(True, True), {"home"}),
     "manage": (only(*CORE, "Manage booking side panel", "Modify request", "Manage Booking page", "Request History", "Airport fields", "Date helpers", "Passenger count helpers", "Phone: validation"), boot(), set()),
-    "contact": (only(*CORE, "Booking request and receipt", "Phone: validation", "Contact submit", "Contact page", "FAQ data", "Thank-you", "Modify request", "Manage Booking page", "Airport fields", "Date helpers", "Passenger count helpers"), boot(False, True), {"thanks", "thanksm"}),
+    "contact": (only(*CORE, "Booking request and receipt", "Phone: validation", "Contact submit", "Contact page", "FAQ data", "Thank-you", "Modify request", "Manage Booking page", "Airport fields", "Date helpers", "Passenger count helpers"), boot(False, True, contact=True), {"thanks", "thanksm"}),
     "airline": (only(*CORE, *BOOK, "FAQ data", "Partner airline row", "Quote box", "Airline landing", "Listings (routes near", "Destination photo cache"), boot(True, True, False, True), {"home"}),
     "terms": (only(*CORE, "Legal pages"), boot(), set()),
     "privacy": (only(*CORE, "Legal pages"), boot(), set()),

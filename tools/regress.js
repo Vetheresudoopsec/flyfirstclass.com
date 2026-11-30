@@ -35,6 +35,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       const u = r.request().url();
       if (u.includes("/api/guard")) return json(r, { on: false });
       if (u.includes("/api/send")) return json(r, { sent: true });
+      if (/\/api\/requests\/FFC-AB23CD45/.test(u)) return json(r, { ref: "FFC-AB23CD45", created: 1790000000000, updated: 1790000000000, exp: 4102444800000, trip: { from: "New York (JFK)", to: "London (LHR)", cabin: "First class", type: "Round-trip", adults: 1, children: 0, dep: "2027-01-10", ret: "2027-01-20" }, contact: { first: "Test", last: "Person", email: "test@example.com", phone: "" }, message: "" });
       if (u.includes("/api/geo")) return json(r, { airport: "JFK", airportCity: "New York", city: "New York", countryCode: "US", country: "United States", code: "ny" });
       return json(r, {}, 404);
     });
@@ -196,6 +197,45 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     if (rtw) { await rtw.click(); await p.waitForTimeout(2500); info.afterRtw = await p.evaluate(SHOW); }
     info.errors = [...new Set(errs)];
     out.flows["listings handoff"] = info;
+    await ctx.close();
+  }
+  // 4e. Manage Booking -> "Ask about your request" fills Contact; the thank-you page's "request another quote" lands on Home's booking boxes
+  {
+    const { ctx, p, errs } = await fresh();
+    const info = {};
+    await p.goto(base + "/manage-booking/", { waitUntil: "load" });
+    await p.waitForTimeout(1200);
+    const ref = await p.$("#lk3");
+    if (ref) {
+      await ref.fill("FFC-AB23CD45"); await p.keyboard.press("Enter"); await p.waitForTimeout(1800);
+      info.found = await p.evaluate(() => ({ h: (document.getElementById("mg-h") || {}).textContent, acts: [...document.querySelectorAll("[data-act]")].filter(a => a.offsetParent).map(a => a.dataset.act) }));
+      const act = await p.$("[data-act=adv]");
+      if (act && await act.isVisible()) {
+        await act.click(); await p.waitForTimeout(2500);
+        info.afterAct = await p.evaluate(() => ({ path: location.pathname, first: (document.getElementById("fn") || {}).value, email: (document.getElementById("e") || {}).value, message: (document.getElementById("m") || {}).value, receipt: document.getElementById("rc") && !document.getElementById("rc").hidden ? document.getElementById("rc").textContent.replace(/\s+/g, " ").trim().slice(0, 80) : null }));
+      }
+    }
+    info.errors = [...new Set(errs)];
+    out.flows["manage ask about request"] = info;
+    await ctx.close();
+  }
+  {
+    const { ctx, p, errs } = await fresh();
+    const info = {};
+    await p.goto(base + "/contact/", { waitUntil: "load" });
+    await p.waitForTimeout(1200);
+    const fill = async (sel, v) => { const e = await p.$(sel); if (e) await e.fill(v); };
+    await fill("#cf [name=fn]", "Test"); await fill("#cf [name=ln]", "Person"); await fill("#cf [name=e]", "test@example.com"); await fill("#cf [name=ph]", "2125551234"); await fill("#cf [name=m]", "Hello");
+    await p.evaluate(() => { const b = document.querySelector("#cf button[type=submit],#cf .btn[type=submit]"); if (b) b.click(); });
+    await p.waitForTimeout(2500);
+    const again = await p.$("[data-quote]");
+    info.hasAgainLink = !!again && await again.isVisible();
+    if (again && info.hasAgainLink) {
+      await again.click(); await p.waitForTimeout(2500);
+      info.afterAgain = await p.evaluate(() => ({ path: location.pathname, focus: document.activeElement && document.activeElement.id, h1: [...document.querySelectorAll("h1")].filter(h => h.offsetParent).map(h => h.textContent.trim()) }));
+    }
+    info.errors = [...new Set(errs)];
+    out.flows["thank-you request another"] = info;
     await ctx.close();
   }
   // 5. contact form: fill and send, expect the thank-you page
