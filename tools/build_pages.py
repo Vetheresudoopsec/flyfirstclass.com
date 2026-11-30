@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the per-page files from public_html/index.html (the source of the whole site).
 
-Run this after every change to public_html/index.html, public_html/assets/app.js or public_html/assets/site.css:   python3 tools/build_pages.py
+Run this after every change to public_html/index.html, public_html/assets/app.js or public_html/assets/site.css (the files the pages load are made from them):   python3 tools/build_pages.py
 It writes about/, services/, routes/, contact/, terms/, privacy-policy/ and airlines/<name>/ (each an index.html with its own
 title, description, canonical address and sharing tags), sitemap.xml, robots.txt, robots-test.txt and, once, og-image.png.
 It also writes assets/js/<page>.js (each page type's own script, made from assets/app.js) and gives each page only its own section.
@@ -16,14 +16,6 @@ CRUMB = {"about": "About", "services": "Services", "listings": "Listings", "cont
 NOINDEX = {"manage"}   # a tool page, not content: kept out of search results and out of sitemap.xml
 src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 app = open(os.path.join(ROOT, "assets", "app.js"), encoding="utf-8").read()   # the site script: the page names, airlines and FAQ are read from it
-# Cache-busting: the script and the stylesheet are cached for a long time, so their addresses carry a short fingerprint of their content. Every page (and index.html itself) is stamped.
-import hashlib
-_v = hashlib.sha1(app.encode("utf-8")).hexdigest()[:10]
-_new = re.sub(r"/assets/app\.js\?v=\w+", "/assets/app.js?v=" + _v, src)
-_new = re.sub(r"/assets/site\.css\?v=\w+", "/assets/site.css?v=" + hashlib.sha1(open(os.path.join(ROOT, "assets", "site.css"), "rb").read()).hexdigest()[:10], _new)
-if _new != src:
-    open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8").write(_new)
-    src = _new
 pm = re.search(r"const P=\{(.*?)\};", app, re.S).group(1)
 P = {k: (t, d) for k, t, d in re.findall(r'(\w+):\["([^"]*)","([^"]*)"\]', pm)}
 E = lambda x: html.escape(x, quote=True)
@@ -90,6 +82,7 @@ CORE = ("head", "Bot checks", "Route data", "Newsletter", "Cookie and privacy", 
 BOOK = ("Booking tabs", "Custom dropdowns", "Airport fields", "Dropdown wiring", "Date helpers", "Date calendar", "Passenger count helpers", "Passengers panel",
         "Booking request", "Stops on the booking page", "Fill the booking block", "Request-a-quote")   # the booking block: used by Home, the airline pages (quote box) and Listings (picking a route)
 TYPES = {
+    "home": (set(), BOOT_LINE, None),
     "about": (only(*CORE), boot(), set()),
     "services": (only(*CORE), boot(), set()),
     "listings": (only(*CORE, *BOOK, "Listings (routes near", "Listings rows", "Destination photo cache", "Listings filter chips", "Stops: filter", "Partner airline row", "Route shortcuts"), boot(True, True), {"home"}),
@@ -104,7 +97,7 @@ def bundle(kind):
     for d in drop:
         assert any(k.startswith(d) for k in JKEYS), "no script block starts with " + d
     keep = [x for x, k in zip(JS_PARTS, JKEYS) if not any(k.startswith(d) for d in drop)]
-    return "\n".join(keep) + "\n" + boot + "\n"
+    return minify_js("\n".join(keep) + "\n" + boot + "\n")
 def write_bundle(kind):
     js = bundle(kind)
     v = hashlib.sha1(js.encode("utf-8")).hexdigest()[:10]
@@ -161,7 +154,9 @@ def finish(s, kind, slug=None):
     s = re.sub(r'<link rel="preload" as="image"[^>]*data-home>\n', "", s)   # Home's hero preload only
     if slug:
         s = s.replace('<link rel="icon" href="/favicon.ico"', air_preload(slug) + '<link rel="icon" href="/favicon.ico"', 1)
-    s = sub1(r"/assets/app\.js\?v=\w+", write_bundle(kind), s)
+    s = sub1(r"/assets/js/home\.js\?v=\w+", write_bundle(kind), s)
+    if kind not in ("contact", "manage"):   # the phone-number library is only needed where a phone number is typed
+        s = re.sub(r'<script src="https://cdn\.jsdelivr\.net/npm/libphonenumber-js[^>]*></script>\n', "", s)
     if TYPES.get(kind, (0, 0, None))[2] is not None:
         s = strip_pages(s, kind, TYPES[kind][2])
         if "home" in TYPES[kind][2]:
@@ -171,6 +166,49 @@ def finish(s, kind, slug=None):
             if 'id="%s"' % t in s and 'id="%s"' % c not in s:
                 s = re.sub(r'(<div class="%s" id="%s">)(</div>)' % (t, t), lambda m: m.group(1) + div_inner(src, c) + m.group(2), s, count=1)
     return s
+
+# ---- Minifying -------------------------------------------------------------------------------------------------------------
+# rjsmin and rcssmin (two small pure-Python packages: pip install rjsmin rcssmin) are used when they are installed. Without them the CSS is
+# shrunk by the plain routine below and the scripts are written as they are.
+try:
+    import rcssmin
+except ImportError:
+    rcssmin = None
+try:
+    import rjsmin
+except ImportError:
+    rjsmin = None
+def plain_css_min(css):
+    """Comments and spare spaces out; strings and url(...) are left alone."""
+    out, i, n = [], 0, len(css)
+    while i < n:
+        c = css[i]
+        if css.startswith("/*", i):
+            j = css.find("*/", i + 2); i = n if j < 0 else j + 2; continue
+        if c in "\"'":
+            j = i + 1
+            while j < n and css[j] != c:
+                j += 2 if css[j] == "\\" else 1
+            out.append(css[i:j + 1]); i = j + 1; continue
+        if css.startswith("url(", i):
+            j = css.find(")", i); out.append(css[i:j + 1]); i = j + 1; continue
+        if c in " \t\r\n":
+            while i < n and css[i] in " \t\r\n": i += 1
+            prev = out[-1][-1] if out else ""
+            nxt = css[i] if i < n else ""
+            if prev in "{};,>:" or nxt in "{};,>" or (nxt == "}" ) or not prev:
+                continue
+            out.append(" "); continue
+        out.append(c); i += 1
+    return "".join(out).replace(";}", "}")
+def minify_css(css):
+    return rcssmin.cssmin(css) if rcssmin else plain_css_min(css)
+def minify_js(js):
+    return rjsmin.jsmin(js) if rjsmin else js
+def write_css():
+    css = minify_css(open(os.path.join(ROOT, "assets", "site.css"), encoding="utf-8").read())
+    open(os.path.join(ROOT, "assets", "site.min.css"), "w", encoding="utf-8").write(css)
+    return "/assets/site.min.css?v=" + hashlib.sha1(css.encode("utf-8")).hexdigest()[:10]
 
 def page(t, d, u, crumbs, show, noindex=False):
     """index.html with its own title, description, canonical address, sharing tags and breadcrumb, showing section `show`.
@@ -188,7 +226,7 @@ def page(t, d, u, crumbs, show, noindex=False):
     items += ['{"@type":"ListItem","position":%d,"name":"%s","item":"%s"}' % (i + 2, n, x) for i, (n, x) in enumerate(crumbs)]
     crumb = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":'
              '[%s]}</script>\n' % ",".join(items))
-    s = s.replace('<link rel="stylesheet" href="/assets/site.css', crumb + '<link rel="stylesheet" href="/assets/site.css', 1)
+    s = s.replace('<link rel="stylesheet" href="/assets/site.min.css', crumb + '<link rel="stylesheet" href="/assets/site.min.css', 1)
     if noindex:
         s = s.replace('<link rel="canonical"', '<meta name="robots" content="noindex,follow">\n<link rel="canonical"', 1)
     s = sub1(r'<section class="pg" id="p-home">', '<section class="pg" id="p-home" hidden>', s)
@@ -208,6 +246,13 @@ def make_air(a):
     u = "%s/airlines/%s/" % (SITE, slug)
     s = page(t, d, u, [("Listings", SITE + "/routes/"), (E(n), u)], "airline")
     return finish(sub1(r'<div id="air-root"></div>', '<div id="air-root">%s</div>' % air_static(a), s), "airline", slug)
+
+# Home is index.html itself: it points at its own bundle and stylesheet with their fingerprints
+_new = re.sub(r"/assets/site\.min\.css\?v=\w+", write_css(), src)
+_new = re.sub(r"/assets/js/home\.js\?v=\w+", write_bundle("home"), _new)
+if _new != src:
+    open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8").write(_new)
+    src = _new
 
 for k in PATHS:
     if k == "home":
