@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the per-page files from public_html/index.html (the source of the whole site).
 
-Run this after every change to public_html/index.html or public_html/assets/*.js:   python3 tools/build_pages.py
+Run this after every change to public_html/index.html, public_html/assets/app.js or public_html/assets/site.css:   python3 tools/build_pages.py
 It writes about/, services/, routes/, contact/, terms/, privacy-policy/ and airlines/<name>/ (each an index.html with its own
 title, description, canonical address and sharing tags), sitemap.xml, robots.txt, robots-test.txt and, once, og-image.png.
 It also writes assets/js/<page>.js (each page type's own script, made from assets/app.js) and gives each page only its own section.
@@ -16,10 +16,11 @@ CRUMB = {"about": "About", "services": "Services", "listings": "Listings", "cont
 NOINDEX = {"manage"}   # a tool page, not content: kept out of search results and out of sitemap.xml
 src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 app = open(os.path.join(ROOT, "assets", "app.js"), encoding="utf-8").read()   # the site script: the page names, airlines and FAQ are read from it
-# Cache-busting: the script is cached for a long time, so its address carries a short fingerprint of its content. Every page (and index.html itself) is stamped.
+# Cache-busting: the script and the stylesheet are cached for a long time, so their addresses carry a short fingerprint of their content. Every page (and index.html itself) is stamped.
 import hashlib
 _v = hashlib.sha1(app.encode("utf-8")).hexdigest()[:10]
 _new = re.sub(r"/assets/app\.js\?v=\w+", "/assets/app.js?v=" + _v, src)
+_new = re.sub(r"/assets/site\.css\?v=\w+", "/assets/site.css?v=" + hashlib.sha1(open(os.path.join(ROOT, "assets", "site.css"), "rb").read()).hexdigest()[:10], _new)
 if _new != src:
     open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8").write(_new)
     src = _new
@@ -175,7 +176,7 @@ def page(t, d, u, crumbs, show, noindex=False):
     items += ['{"@type":"ListItem","position":%d,"name":"%s","item":"%s"}' % (i + 2, n, x) for i, (n, x) in enumerate(crumbs)]
     crumb = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":'
              '[%s]}</script>\n' % ",".join(items))
-    s = s.replace("<style>", crumb + "<style>", 1)
+    s = s.replace('<link rel="stylesheet" href="/assets/site.css', crumb + '<link rel="stylesheet" href="/assets/site.css', 1)
     if noindex:
         s = s.replace('<link rel="canonical"', '<meta name="robots" content="noindex,follow">\n<link rel="canonical"', 1)
     s = sub1(r'<section class="pg" id="p-home">', '<section class="pg" id="p-home" hidden>', s)

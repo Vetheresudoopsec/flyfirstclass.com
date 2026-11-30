@@ -106,7 +106,8 @@ RewriteRule ^api/([A-Za-z-]+)/?$ api.php?route=$1 [QSA,L]
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
-  # The site script is addressed with a content fingerprint (?v=...), so it can be kept for a year
+  # The site script and stylesheet are addressed with a content fingerprint (?v=...), so they can be kept for a year
+  ExpiresByType text/css "access plus 1 year"
   ExpiresByType text/javascript "access plus 1 year"
   ExpiresByType application/javascript "access plus 1 year"
   ExpiresByType image/png "access plus 1 month"
