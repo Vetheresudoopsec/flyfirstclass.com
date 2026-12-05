@@ -282,7 +282,8 @@ SBB.forEach((b,i)=>b.onclick=()=>{$("ty").value=SB[i];ty()});$("ty").onchange=ty
 // ---- Booking request and receipt ----
 let BK=null;try{BK=JSON.parse(sessionStorage.getItem("ffc-bk")||"null")}catch(e){}
 function setBK(b){BK=b;try{sessionStorage.setItem("ffc-bk",JSON.stringify(b))}catch(e){}rc()}
-function book(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})});goTo("contact")}
+function bkMake(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})})}
+function book(f,t,cab,via,stops,sp){bkMake(f,t,cab,via,stops,sp);goTo("contact")}   // the trip is saved, then Contact asks for the contact details (airline quote box, and anywhere the booking block has no contact boxes)
 function rc(){try{phSync()}catch(e){}const E=document.getElementById("rc");if(!E)return;if(!BK){E.hidden=true;return}
  const it=(k,v,c)=>`<div${c?` class="${c}"`:""}><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
  E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
@@ -358,11 +359,14 @@ $("bf").onsubmit=e=>{e.preventDefault();$("de").hidden=true;
    else if(cs2[k]==(k?cs2[k-1]:fb0))L.push({el:i,i:"pin",n:nx,t:"Choose a different stop",h:"This stop is the same as the one before it."})})}
  if(!DT.dep)L.push({el:$("ddb"),i:"cal",n:"departure date",t:"When do you want to leave?",h:"Choose your departure date."});
  if(rt&&!DT.ret)L.push({el:$("rdb"),i:"cal",n:"return date",t:"When are you coming back?",h:"Choose your return date."});
+ if(typeof bkAsk=="function")bkAsk(L);   // Home: the name, email and phone boxes in the booking block
  if(L.length){gcShow(L);return}
  gcClear();
  $("fa").value=nm(fa0);$("fb").value=nm(fb0);let via=[];
  if(mc){xs.forEach((i,k)=>{i.value=nm(cs2[k])});via=cs2.map(nm)}
- const o=cd($("fa").value),d=cd($("fb").value),sp=spStops();book(o?nm(o):$("fa").value,d?nm(d):$("fb").value,null,via,sp,sp?{n:SP.n,via:SP.via,pick:SP.pick}:null)};
+ const o=cd($("fa").value),d=cd($("fb").value),sp=spStops(),A=[o?nm(o):$("fa").value,d?nm(d):$("fb").value,null,via,sp,sp?{n:SP.n,via:SP.via,pick:SP.pick}:null];
+ if(typeof bkSend=="function"&&bkSend(A))return;   // Home sends the request from here; elsewhere the trip goes on to Contact
+ book(...A)};
 // ---- Listings (routes near the visitor) ----
 let LO=null,LR=[],LV="all",LS="all",LIVE=false,LG=false,LI=false,seq=0,PEND=0,LRTW=false,ERRM="",BOTM="",LD="";
 const ctry=n=>/^(United States|United Kingdom|United Arab Emirates|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Dominican Republic|Czech Republic|Cayman Islands|Marshall Islands|Comoros|Central African Republic)$/.test(n||"")?"the "+n:(n||"");   // "the United States", "the Netherlands"
@@ -522,7 +526,7 @@ async function lookup(k){const inp=$("lk"+k),E=$("lke"+k),ref=normRef(inp.value)
  if(!r||r.limit){E.textContent=r&&r.limit?r.error:"We couldn't find that reference ID. Check it and try again. IDs are kept for 6 months from the last change.";E.hidden=false;REQ=null;renderAll();return r&&r.limit?"limit":"none"}
  REQ=r;lastSet(r);MGTAB="trip";renderAll();if(curRoute()!="manage")goTo("manage");return"ok"}
 function fillContact(c){c=c||{};$("fn").value=c.first||"";$("mn").value=c.middle||"";$("ln").value=c.last||"";$("e").value=c.email||"";$("pe").hidden=true;
- if(c.phone){$("p").value=c.phone;pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
+ if(c.phone){$("p").value=c.phone;$("p").__pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
 // Buttons that ask the advisor something about the open request (Upgrade, Check In on the Manage Booking page) fill in the contact form and open it.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act,msg=a.dataset.msg||"";
   if(!document.getElementById("cf")){try{sessionStorage.setItem("ffc-act",JSON.stringify(REQ?{k,m:msg,r:{ref:REQ.ref,created:REQ.created,trip:REQ.trip,contact:REQ.contact}}:{m:msg}))}catch(e){}return}   // Contact is its own page: the Contact page picks this up when it opens
