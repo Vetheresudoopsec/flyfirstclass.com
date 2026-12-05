@@ -154,6 +154,11 @@ function dispatch() {
             if (!q_find($ref)) json_out(400, ['error' => 'Unknown reference ID.']);
             $c = qWho($b['contact'] ?? null);
             if (valid_email($c['email']) === '') json_out(400, ['error' => 'A valid email address is required.']);
+            $kind = (string)($b['kind'] ?? 'new');
+            if ($kind !== 'chg') {      // a change to an existing request reuses the details already saved with it; everything else must carry valid ones
+                $ck = quote_check($b, $kind === 'new' && quote_has_trip($b));
+                if ($ck) { logm('[mail] ' . $ref . ' refused: ' . implode(',', $ck['fields'])); json_out(422, $ck + ['invalid' => true]); }
+            }
             $sk = 'send:' . $ref . ':' . gmdate('Y-m-d'); $L = cload('limits.json', []);
             if (($L[$sk]['n'] ?? 0) >= 10 && now_ms() - $L[$sk]['t'] <= 86400000) json_out(429, ['error' => "This reference ID has reached today's limit. Please call us."]);
             $loc = ($b['consent'] ?? null) === true ? ip_location() : null;
@@ -199,6 +204,8 @@ function dispatch() {
             if ($ref === '' && $method === 'POST') {
                 if (!limit_hit($ip . ':new', 30, 3600000)) json_out(429, ['error' => 'Too many requests. Please try again later.']);
                 $nb = body_json(); guard_form($nb); guard_agent_cap('new');
+                $ck = quote_check($nb, quote_has_trip($nb));
+                if ($ck) { logm('[request] refused: ' . implode(',', $ck['fields'])); json_out(422, $ck + ['invalid' => true]); }
                 $made = q_create($nb);
                 $nh = !empty($nb['newsletter']) ? nl_from_quote($made['contact']) : '';       // the "subscribe me" tick-box on the quote form
                 if ($nh !== '') json_out_then(200, $made, function () use ($nh) { nl_sync_one($nh); });
