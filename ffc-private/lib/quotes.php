@@ -54,6 +54,28 @@ function qWho($c) {
     $c = is_array($c) ? $c : [];
     return ['first' => qs($c['first'] ?? null, 80), 'middle' => qs($c['middle'] ?? null, 80), 'last' => qs($c['last'] ?? null, 80), 'email' => qs($c['email'] ?? null, 254), 'phone' => qs($c['phone'] ?? null, 32)];
 }
+// Server-side check of the contact details on a quote request or message. The form checks the same things in the browser, but anyone can post to the
+// API directly, so the server decides. Returns null when everything is fine, otherwise ['error' => plain-words message, 'fields' => [names of the bad boxes]].
+// $needPhone: a real quote request (a trip is attached) must carry a valid phone number. An AI assistant that cannot give one is let through without it
+// (the site's own rule for assistants); a number that is given must still be valid.
+function quote_check($b, $needPhone) {
+    $c = qWho($b['contact'] ?? null); $bad = []; $msg = [];
+    foreach (['first' => 'first name', 'last' => 'last name'] as $k => $lab) {
+        if (trim($c[$k]) === '' || !preg_match('/\p{L}/u', $c[$k])) { $bad[] = $k; $msg[] = 'a ' . $lab; }
+    }
+    if (valid_email($c['email']) === '') { $bad[] = 'email'; $msg[] = 'a valid email address'; }
+    $ph = trim($c['phone']);
+    if ($ph === '') {
+        if ($needPhone && !guard_who()['a']) { $bad[] = 'phone'; $msg[] = 'a phone number'; }
+    } else {
+        $d = preg_replace('/\D/', '', $ph);
+        $junk = preg_match('/^(\d)\1{5,}$/', $d) || preg_match('/0123456789|1234567890|9876543210/', $d);
+        if (!preg_match('/^\+[1-9]\d{6,14}$/', $ph) || $junk) { $bad[] = 'phone'; $msg[] = 'a valid phone number'; }
+    }
+    if (!$bad) return null;
+    return ['error' => 'Please enter ' . (count($msg) > 1 ? implode(', ', array_slice($msg, 0, -1)) . ' and ' . end($msg) : $msg[0]) . ' so we can send your request.', 'fields' => $bad];
+}
+function quote_has_trip($b) { $t = qTrip($b['trip'] ?? null); return $t['from'] !== '' && $t['to'] !== ''; }
 function qOut($r) { return ['ref' => $r['ref'], 'created' => $r['created'], 'updated' => $r['updated'], 'expires' => $r['exp'], 'exp' => $r['exp'], 'trip' => $r['trip'], 'contact' => $r['contact'], 'message' => $r['message']]; }
 function body_json() {                 // the JSON body of a request (up to 30,000 bytes)
     $s = file_get_contents('php://input', false, null, 0, 30001);

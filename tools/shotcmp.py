@@ -5,7 +5,7 @@ import os, sys
 from PIL import Image, ImageChops
 a, b = sys.argv[1], sys.argv[2]
 bad = 0
-for n in sorted(os.listdir(a)):
+for n in sorted(f for f in os.listdir(a) if f.endswith(".png")):
     pa, pb = os.path.join(a, n), os.path.join(b, n)
     if not os.path.exists(pb):
         print("%-46s MISSING in %s" % (n, b)); bad += 1; continue
