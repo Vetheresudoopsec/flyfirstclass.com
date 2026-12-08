@@ -299,7 +299,8 @@ SBB.forEach((b,i)=>b.onclick=()=>{$("ty").value=SB[i];ty()});$("ty").onchange=ty
 // ---- Booking request and receipt ----
 let BK=null;try{BK=JSON.parse(sessionStorage.getItem("ffc-bk")||"null")}catch(e){}
 function setBK(b){BK=b;try{sessionStorage.setItem("ffc-bk",JSON.stringify(b))}catch(e){}rc()}
-function book(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})});goTo("contact")}
+function bkMake(f,t,cab,via,stops,sp){ACTREF=null;ACTKIND="";setBK({from:f,to:t,via:via||[],...(stops?{stops}:{}),...(sp?{sp}:{}),cabin:cab||$("cb").value,trip:$("ty").value,pax:paxText(PX.a,PX.k),a:PX.a,k:PX.k,dep:DT.dep,dep2:DT.dep2,ret:$("ty").value=="One way"?"":DT.ret,ret2:$("ty").value=="One way"?"":DT.ret2,flex:$("fx").checked,ref:mkRef(),at:new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})})}
+function book(f,t,cab,via,stops,sp){bkMake(f,t,cab,via,stops,sp);goTo("contact")}   // the trip is saved, then Contact asks for the contact details (airline quote box, and anywhere the booking block has no contact boxes)
 function rc(){try{phSync()}catch(e){}const E=document.getElementById("rc");if(!E)return;if(!BK){E.hidden=true;return}
  const it=(k,v,c)=>`<div${c?` class="${c}"`:""}><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
  E.hidden=false;E.innerHTML=`<div class="tt"><span>Your trip</span><span>Ref ${cpl(BK.ref)}</span></div><h3>${[BK.from,BK.to,...(BK.via||[])].map(esc).join(' <span class="ar">&rarr;</span> ')}</h3><dl class="td">`+it("Cabin",BK.cabin)+it("Trip type",BK.trip)+(BK.stops?it("Stops",stS(BK.stops),"cs"):"")+it("Passengers",BK.pax)+it(BK.flex&&BK.dep2?"Departure window":"Departing",BK.dep?drl(BK.dep,BK.dep2,1):"To be confirmed")+((BK.trip=="Round-trip"||BK.trip=="Return"||BK.ret)?it(BK.flex&&BK.ret2?"Return window":"Returning",BK.ret?drl(BK.ret,BK.ret2,1):"To be confirmed"):"")+it("Flexible dates",BK.flex?"Yes":"No")+`</dl><div class="tf"><span>Fares are quoted by your advisor.</span><span><a href="/" id="rce">Edit</a> &middot; <button type="button" id="rcx">Clear</button></span></div>`}
@@ -375,11 +376,14 @@ $("bf").onsubmit=e=>{e.preventDefault();$("de").hidden=true;
    else if(cs2[k]==(k?cs2[k-1]:fb0))L.push({el:i,i:"pin",n:nx,t:"Choose a different stop",h:"This stop is the same as the one before it."})})}
  if(!DT.dep)L.push({el:$("ddb"),i:"cal",n:"departure date",t:"When do you want to leave?",h:"Choose your departure date."});
  if(rt&&!DT.ret)L.push({el:$("rdb"),i:"cal",n:"return date",t:"When are you coming back?",h:"Choose your return date."});
+ if(typeof bkAsk=="function")bkAsk(L);   // Home: the name, email and phone boxes in the booking block
  if(L.length){gcShow(L);return}
  gcClear();
  $("fa").value=nm(fa0);$("fb").value=nm(fb0);let via=[];
  if(mc){xs.forEach((i,k)=>{i.value=nm(cs2[k])});via=cs2.map(nm)}
- const o=cd($("fa").value),d=cd($("fb").value),sp=spStops();book(o?nm(o):$("fa").value,d?nm(d):$("fb").value,null,via,sp,sp?{n:SP.n,via:SP.via,pick:SP.pick}:null)};
+ const o=cd($("fa").value),d=cd($("fb").value),sp=spStops(),A=[o?nm(o):$("fa").value,d?nm(d):$("fb").value,null,via,sp,sp?{n:SP.n,via:SP.via,pick:SP.pick}:null];
+ if(typeof bkSend=="function"&&bkSend(A))return;   // Home sends the request from here; elsewhere the trip goes on to Contact
+ book(...A)};
 // ---- Listings (routes near the visitor) ----
 let LO=null,LR=[],LV="all",LS="all",LIVE=false,LG=false,LI=false,seq=0,PEND=0,LRTW=false,ERRM="",BOTM="",LD="";
 const ctry=n=>/^(United States|United Kingdom|United Arab Emirates|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Dominican Republic|Czech Republic|Cayman Islands|Marshall Islands|Comoros|Central African Republic)$/.test(n||"")?"the "+n:(n||"");   // "the United States", "the Netherlands"
@@ -499,11 +503,12 @@ const cs=document.getElementById("cs")||document.createElement("select");cs.inne
 const lr=((navigator.language||"").split("-")[1]||"").toUpperCase();cs.value=ISO.includes(lr)?lr:"US";
 const CCM={},PREF={1:"US",7:"RU",212:"MA",358:"FI",590:"GP",599:"CW"};ISO.forEach(c=>{const k=cc(c);CCM[k]=CCM[k]||c});
 const intl=v=>/^(\+|00)/.test(v)?v.replace(/^00/,"+"):v;
-function pin(){const v=$("p").value.trim();if(!/^(\+|00)/.test(v))return;const w=intl(v);let c,n;
+function pin(){pinx($("p"),cs)}
+function pinx(el,sel){const v=el.value.trim();if(!/^(\+|00)/.test(v))return;const w=intl(v);let c,n;
  if(LP){const a=new LP.AsYouType();a.input(w);c=a.getCountry();n=a.getNumber()}
  if(!c){const d=w.replace(/\D/g,"");for(const l of[3,2,1]){const k=d.slice(0,l);if(CCM[k]){c=PREF[k]||CCM[k];break}}}
- if(c&&ISO.includes(c))cs.value=c;
- if(LP&&c&&n)$("p").value=n.formatNational()}
+ if(c&&ISO.includes(c))sel.value=c;
+ if(LP&&c&&n)el.value=n.formatNational()}
 const phReq=()=>!!BK&&!ACTREF;   // a quote request: a trip is attached and it is not a change to an existing request. A plain message or a change keeps the phone optional.
 function phSync(){const r=phReq();$("p").placeholder=r?"Phone number":"Phone number (optional)";$("p").setAttribute("aria-required",String(r))}
 var CFPH=false;   // the contact form sets this once an AI assistant has been asked for the phone number
@@ -518,14 +523,14 @@ function vp(force){phSync();const raw=$("p").value.trim();let e="";
  $("pe").textContent=e;$("pe").hidden=!e;$("p").setAttribute("aria-invalid",!!e);return !e}
 function e164(){const raw=$("p").value.trim();if(!raw)return"";if(LP){const n=LP.parsePhoneNumberFromString(intl(raw),cs.value);return n?n.number:""}return"+"+cc(cs.value)+raw.replace(/\D/g,"").replace(/^0+/,"")}
 const fb=(d,c)=>(c=="US"||c=="CA")?d.slice(0,10).replace(/^(\d{1,3})(\d{0,3})(\d{0,4})/,(m,a,b,x)=>b?`(${a}) ${b}${x?"-"+x:""}`:a):d.replace(/(\d{4})(?=\d)/g,"$1 ");
-const fmt=d=>LP?new LP.AsYouType(cs.value).input(d):fb(d,cs.value);
-let pd="";
-function pf(it){const el=$("p"),raw=el.value;if(/^(\+|00)/.test(raw.trim()))return;
+const fmt=(d,sel)=>LP?new LP.AsYouType(sel.value).input(d):fb(d,sel.value);
+function pf(it){pfx(it,$("p"),cs)}
+function pfx(it,el,sel){const raw=el.value,pd=el.__pd||"";if(/^(\+|00)/.test(raw.trim()))return;
  let left=raw.slice(0,el.selectionStart==null?raw.length:el.selectionStart).replace(/\D/g,"").length,d=raw.replace(/\D/g,"");
  if(it=="deleteContentBackward"&&d==pd&&left>0){d=d.slice(0,left-1)+d.slice(left);left--}
  d=d.slice(0,17);left=Math.min(left,d.length);
- const out=fmt(d);let np=0,seen=0;if(left>0)for(;np<out.length&&seen<left;np++)if(/\d/.test(out[np]))seen++;
- el.value=out;try{el.setSelectionRange(np,np)}catch(e){}pd=d}
+ const out=fmt(d,sel);let np=0,seen=0;if(left>0)for(;np<out.length&&seen<left;np++)if(/\d/.test(out[np]))seen++;
+ el.value=out;try{el.setSelectionRange(np,np)}catch(e){}el.__pd=d}
 if(document.getElementById("p")){$("p").oninput=e=>{pin();pf(e.inputType);if(!$("pe").hidden)vp()};$("p").onblur=()=>vp();cs.onchange=()=>{pf();vp()};}
 // ---- Contact submit ----
 // The contact page is the one place that may check as soon as the visitor starts using the form, so the pass is ready by the time Send is pressed.
@@ -564,6 +569,62 @@ $("cf").onsubmit=async e=>{e.preventDefault();
   $("ok").hidden=false;ACTREF=null;ACTKIND="";window.__cprNo=1;$("cpr").hidden=true
  }finally{sb.disabled=false;sb.textContent=lab;if(window.ffcHint)window.ffcHint()}};
 setTimeout(()=>{try{phSync()}catch(e){}},0);
+// ---- One-step quote on Home: the booking block also asks for the traveller's name, email and phone and sends the request itself, with the same reference ID, server checks, open-request notice and thank-you page as the Contact page. The airline quote box hides these boxes and still hands over to Contact. ----
+const bkOne=()=>!!document.getElementById("bkcw")&&here("home")&&!$("bk").closest(".qm");
+let BFT0=0,BKPH=false,BKQ=null;   // BFT0: when the visitor started on the form (the server's speed check). BKPH: an AI assistant has been asked for the phone once. BKQ, the open-request notice: null = not shown yet, "ask" = shown when the details were started, "send" = shown when Request a Free Quote was pressed, "new" = send a new request anyway
+Object.assign(GCI,{who:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',tel:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'});
+function bpErr(){const raw=$("bph").value.trim(),c=$("bcs").value;if(!raw)return"empty";const d=raw.replace(/\D/g,"");
+ if(!/^[+()\d\s.\-]+$/.test(raw))return"Use digits only, with optional spaces, dashes or brackets.";
+ if(/^(\d)\1{5,}$/.test(d)||/0123456789|1234567890|9876543210/.test(d))return"That doesn't look like a real phone number.";
+ if(LP){const n=LP.parsePhoneNumberFromString(intl(raw),c);return n&&n.isValid()?"":"Enter a valid phone number for "+CN(c)+"."}
+ return d.length<7||d.length>15?"Enter a number with 7 to 15 digits.":""}
+function bpE164(){const raw=$("bph").value.trim(),c=$("bcs").value;if(!raw)return"";if(LP){const n=LP.parsePhoneNumberFromString(intl(raw),c);return n?n.number:""}return"+"+cc(c)+raw.replace(/\D/g,"").replace(/^0+/,"")}
+// Called by the booking block's checks: the contact boxes come after the trip boxes, each with the same guided callout.
+function bkAsk(L){if(!bkOne())return;const v=i=>$(i).value.trim();
+ if(!v("bfn"))L.push({el:$("bfn"),i:"who",n:"first name",t:"What is your first name?",h:"Type it as it appears on your passport."});
+ if(!v("bln"))L.push({el:$("bln"),i:"who",n:"last name",t:"What is your last name?",h:"Type it as it appears on your passport."});
+ if(!v("bem"))L.push({el:$("bem"),i:"mail",n:"email",t:"Where should we send your quote?",h:"Add your email address."});
+ else if(!$("bem").checkValidity())L.push({el:$("bem"),i:"mail",n:"email",t:"Check your email address",h:"Type it like name@example.com."});
+ const pe=bpErr(),ag=gAgent();
+ if(pe=="empty"){if(!(ag&&BKPH)){if(ag)BKPH=true;L.push({el:$("bph"),i:"tel",n:"phone number",t:"How can your advisor reach you?",h:ag?AGPH:"Add a phone number so your advisor can call you about fares."})}}   // people must give a number; an AI assistant is asked once and may then send without it
+ else if(pe)L.push({el:$("bph"),i:"tel",n:"phone number",t:"Check your phone number",h:pe})}
+// A visitor who already sent a request from this device is asked whether to change it instead (as the Contact page does), before a second one is made.
+function bkqShow(o){const box=$("bkq"),rt=[o.from,o.to].filter(Boolean).map(esc).join(" to ");
+ box.innerHTML=`<b id="bkqh">You already have an open request</b><p>You sent us a request earlier${rt?` for <strong>${rt}</strong>`:""} (reference <strong class="rf">${cpl(o.ref)}</strong>). If your plans have changed, update that request instead of sending a new one.</p><div class="mpb"><button class="btn" type="button" data-bkq="mod">Modify My Request</button><button class="btn" type="button" data-bkq="new">No, Send a New Request</button><button class="btn" type="button" data-bkq="fgt">Forget It on This Device</button></div>`;
+ box.hidden=false}
+function bkqHide(){const box=$("bkq");box.hidden=true;box.innerHTML=""}
+function bkSend(A){if(!bkOne())return false;bkGo(A);return true}   // true: Home handles the request (the send itself is async)
+async function bkGo(A){
+ const o=lastGet();if(o&&BKQ!="new"){BKQ="send";bkqShow(o);$("bkq").scrollIntoView({block:"nearest",behavior:"smooth"});const b=$("bkq").querySelector("button");b&&b.focus({preventScroll:true});return}
+ const O=$("bok"),sb=$("bf").querySelector(".bkgo"),lab=sb.innerHTML;O.hidden=true;O.classList.remove("sr");
+ if(await gToken(1)===null){O.textContent=GMSG;O.hidden=false;return}
+ bkMake(...A);
+ const ph=bpE164(),nl=$("bnl").checked,V={fn:$("bfn").value.trim(),mn:"",ln:$("bln").value.trim(),e:$("bem").value.trim(),m:"",website:$("bhp").value,nl:nl?"on":""},d={get:k=>k in V?V[k]:null},ft=BFT0?Date.now()-BFT0:null;
+ sb.disabled=true;sb.innerHTML='<span class="ft">Sending...</span>';
+ try{
+  const rec=await RQ.create({hp:V.website,ft,ref:BK.ref,trip:tripOf(BK),contact:{first:V.fn,middle:"",last:V.ln,email:V.e,phone:ph},message:"",newsletter:nl});
+  if(rec.invalid){O.textContent=rec.error;O.hidden=false;return}
+  const ref=rec.ref;REQ=rec;lastSet(rec);if(BK.ref!=ref)setBK({...BK,ref});renderAll();
+  const res=await sendQuote("new",ref,d,ph,{ft});
+  if(res.invalid||res.bot){O.textContent=res.error||GMSG;O.hidden=false;return}
+  if(res.ok){O.textContent="Thank you. Your request has been sent to our team. Your reference ID is "+ref+". We will reply to "+V.e+".";O.classList.add("sr");O.hidden=false;   // a status line for screen readers; the thank-you page replaces it on screen
+   BKQ=null;bkqHide();trkLead(BK);if(nl&&window.nlQuoteDone)nlQuoteDone();
+   tyShow({k:"thanks",act:false,first:V.fn,email:V.e,ref,trip:(REQ&&REQ.ref==ref&&REQ.trip&&REQ.trip.from)?REQ.trip:tripOf(BK)});return}
+  const fu=[V.fn,V.ln].join(" "),b=["TRIP REQUEST "+ref,"Route: "+[BK.from,BK.to,...(BK.via||[])].join(" > "),...(BK.stops?["Stops: "+stS(BK.stops)]:[]),"Cabin: "+BK.cabin,"Trip type: "+BK.trip,"Passengers: "+BK.pax,""];
+  O.innerHTML="Your request is saved as <b>"+cpl(ref)+"</b>, but we couldn't send the email from here ("+esc(String(res.error).replace(/[.\s]+$/,""))+"). Please <a href=\"mailto:quote@flyfirstclass.com?subject="+encodeURIComponent("Quote request "+ref+" from "+fu)+"&body="+encodeURIComponent([...b,"Name: "+fu,"Email: "+V.e,"Phone: "+(ph||"Not provided")].join("\n"))+"\">email it to quote@flyfirstclass.com</a> and quote that ID.";O.hidden=false}
+ finally{sb.disabled=false;sb.innerHTML=lab}}
+if(document.getElementById("bkcw")){
+ const bcs=$("bcs"),bcc=()=>{$("bcc").textContent="+"+cc(bcs.value)};bcs.innerHTML=cs.innerHTML;bcs.value=cs.value;bcc();   // the box shows only the calling code; the list shows the country names
+ $("bf").addEventListener("focusin",()=>{if(!BFT0)BFT0=Date.now()});
+ $("bkcw").addEventListener("focusin",()=>{gToken(1).catch(()=>{});const o=lastGet();if(o&&BKQ===null&&bkOne()){BKQ="ask";bkqShow(o)}});   // the pass is ready by the time Send is pressed, and the open-request notice shows before the details are typed
+ $("bph").addEventListener("input",e=>{pinx($("bph"),bcs);bcc();pfx(e.inputType,$("bph"),bcs)});
+ bcs.addEventListener("change",()=>{bcc();pfx("",$("bph"),bcs)});
+ $("bkq").addEventListener("click",e=>{const b=e.target.closest("[data-bkq]");if(!b)return;const k=b.dataset.bkq;
+  if(k=="mod"){bkqHide();mgGo(true);return}   // changes to a sent request happen on the Manage Booking page
+  if(k=="fgt")lastForget();
+  const was=BKQ;BKQ="new";bkqHide();
+  if(k=="new"&&was=="send")$("bf").requestSubmit($("bf").querySelector(".bkgo"));   // pressed after Request a Free Quote: carry on sending
+  else{const f=["bfn","bln","bem","bph"].map($).find(x=>!x.value.trim())||$("bf").querySelector(".bkgo");f.focus()}})}
 // ---- Thank-you pages: shown after Send my request. Nothing is stored for them; opening one directly goes back to the home page ----
 window.TY=null;
 // Same questions as the FAQ on the Services page (keep them in step).
@@ -727,7 +788,7 @@ async function lookup(k){const inp=$("lk"+k),E=$("lke"+k),ref=normRef(inp.value)
  if(!r||r.limit){E.textContent=r&&r.limit?r.error:"We couldn't find that reference ID. Check it and try again. IDs are kept for 6 months from the last change.";E.hidden=false;REQ=null;renderAll();return r&&r.limit?"limit":"none"}
  REQ=r;lastSet(r);MGTAB="trip";renderAll();if(curRoute()!="manage")goTo("manage");return"ok"}
 function fillContact(c){c=c||{};$("fn").value=c.first||"";$("mn").value=c.middle||"";$("ln").value=c.last||"";$("e").value=c.email||"";$("pe").hidden=true;
- if(c.phone){$("p").value=c.phone;pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
+ if(c.phone){$("p").value=c.phone;$("p").__pd="";$("p").dispatchEvent(new Event("input"))}else $("p").value=""}
 // Buttons that ask the advisor something about the open request (Upgrade, Check In on the Manage Booking page) fill in the contact form and open it.
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(a){const k=a.dataset.act,msg=a.dataset.msg||"";
   if(!document.getElementById("cf")){try{sessionStorage.setItem("ffc-act",JSON.stringify(REQ?{k,m:msg,r:{ref:REQ.ref,created:REQ.created,trip:REQ.trip,contact:REQ.contact}}:{m:msg}))}catch(e){}return}   // Contact is its own page: the Contact page picks this up when it opens
