@@ -1221,3 +1221,21 @@ header .mp a.mp-ov{font-size:1.25rem;font-weight:500;margin-bottom:30px}
 #bk .t4 button{padding:12px 0 10px}
 }
 @media(max-width:560px){#bk .bkc{grid-template-columns:repeat(2,minmax(0,1fr))}#bk .bkc .c:nth-child(n+3){grid-column:1/-1}}
+/* Booking block, padded boxes: each field is its own outlined box with space around it, inside a padded card (replaces the hairline grid). */
+#bk{--bkg:12px;--bkpad:24px}
+#bk .bko{border-bottom:0;padding-top:6px;padding-bottom:6px}
+#bk .bkr,#bk .bkc{gap:var(--bkg);padding:4px var(--bkpad) 0;background:none;border-top:0}
+#bk .bkc{margin-top:var(--bkg)}
+#bk .bkp{gap:var(--bkg);background:none}
+#bk .bkr .c,#bk .bkc .c,#bk .mcx .c{border:1px solid #d5d9e0;border-radius:10px;background:var(--card)}
+#bk .bkr .c:focus-within,#bk .bkc .c:focus-within,#bk .mcx .c:focus-within,#bk .bkr .c.gh,#bk .bkc .c.gh,#bk .mcx .c.gh{border-color:var(--j);background:#f1f7f6;box-shadow:0 0 0 1px var(--j)}
+#bk .bkd[data-ph="0"]:has(#cal:not([hidden])) .c:nth-child(2),#bk .bkd[data-ph="1"]:has(#cal:not([hidden])) .c:nth-child(3){border-color:var(--j);box-shadow:0 0 0 1px var(--j)}
+#bk .bkp>.c:first-child{border-radius:10px}
+#bk .mcx{border-top:0;padding:var(--bkg) var(--bkpad) 0}
+#bk .mcl{gap:var(--bkg)}
+#bk .mcx .mcx1,#bk .mcx .mcx1:nth-child(odd){border:1px solid #d5d9e0;border-radius:10px}
+#bk .bkq{margin:var(--bkg) var(--bkpad) 0;border:1px solid #cfe3e1;border-radius:10px}
+#bk .bkn{padding:12px var(--bkpad) 0;border-top:0}
+#bk .bkgo,.qm #bk .bkgo{width:calc(100% - 2 * var(--bkpad));margin:14px var(--bkpad) var(--bkpad);border-radius:10px}
+#bk .bok{padding:0 var(--bkpad) var(--bkpad)}
+@media(max-width:760px){#bk{--bkg:10px;--bkpad:16px}}
