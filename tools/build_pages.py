@@ -43,7 +43,7 @@ def air_static(a):
     h.append("<h1>%s</h1>" % E(x.get("h") or n + " in business and first class."))
     h.append("<p>Business and first class fares on %s up to 70%% off market airfares, arranged by an advisor with 20+ years of experience.</p>" % E(n))
     if x.get("h"):
-        h.append("<section><h2>%s</h2><p>%s</p><dl>%s</dl></section>" % (E(x["t"]), E(x["l"]),
+        h.append("<section><h2>%s</h2>%s<dl>%s</dl></section>" % (E(x["t"]), "".join("<p>%s</p>" % E(t) for t in (x["l"] if isinstance(x["l"], list) else [x["l"]])),
                  "".join("<div><dt>%s</dt><dd>%s</dd></div>" % (E(r[0]), E(r[1])) for r in x["f"])))
     h.append("<section><h2>From request to ticket in four steps</h2><ol>%s</ol></section>" %
              "".join("<li><b>%s</b> %s</li>" % (E(t), E(d)) for t, d in STEPS))

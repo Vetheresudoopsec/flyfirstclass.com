@@ -28,7 +28,7 @@ const NL_TRIES = 12;                       // failed attempts before an address 
 
 function nl_clean_email($v) { return strtolower(valid_email(is_string($v) ? $v : '')); }
 function nl_hash($e) { return md5(strtolower($e)); }                      // also Mailchimp's own id for a contact
-function nl_src($v) { $v = strtolower(is_string($v) ? $v : ''); return in_array($v, ['home', 'about', 'services', 'listings', 'contact', 'privacy', 'terms', 'thanks', 'quote'], true) ? $v : 'other'; }
+function nl_src($v) { $v = strtolower(is_string($v) ? $v : ''); return in_array($v, ['home', 'about', 'services', 'listings', 'contact', 'privacy', 'terms', 'thanks', 'quote', 'auto'], true) ? $v : 'other'; }
 
 function nl_cfg() {
     $key = trim(env('MAILCHIMP_API_KEY')); $list = trim(env('MAILCHIMP_LIST_ID')); $base = rtrim(trim(env('MAILCHIMP_BASE')), '/');
@@ -39,19 +39,32 @@ function nl_cfg() {
 
 // Saves an address as "waiting". Returns its id when it needs sending to Mailchimp, or '' when there is nothing to do
 // (already waiting, already sent, or refused by Mailchimp earlier).
-function nl_add($email, $first, $src) {
+// A new sign-up from an address seen before is sent again unless it is already waiting, or Mailchimp has it as subscribed or
+// unsubscribed (an unsubscribe is never undone by the website). So someone left "pending" or "archived", or refused earlier, gets another go.
+function nl_add($email, $first, $src, $last = '') {
     $h = nl_hash($email);
-    $go = cupdate(NL_FILE, [], function (&$S) use ($h, $email, $first, $src) {
-        $r = $S[$h] ?? null;
-        if ($r && ($r['st'] ?? '') !== 'failed') return false;
-        $S[$h] = ['e' => $email, 'f' => $first, 'src' => $src, 'at' => now_ms(), 'st' => 'queued', 'n' => 0, 'next' => 0, 'err' => ''];
+    $go = cupdate(NL_FILE, [], function (&$S) use ($h, $email, $first, $src, $last) {
+        $r = $S[$h] ?? null; $st = $r['st'] ?? '';
+        if ($st === 'queued') return false;
+        if ($st === 'synced' && in_array($r['ms'] ?? '', ['subscribed', 'unsubscribed', ''], true)) return false;
+        $S[$h] = ['e' => $email, 'f' => $first, 'l' => $last, 'src' => $src, 'at' => now_ms(), 'st' => 'queued', 'n' => 0, 'next' => 0, 'err' => ''];
         return true;
     });
     return $go ? $h : '';
 }
-function nl_from_quote($c) {      // the tick-box on the quote form
+function nl_from_quote($c, $src = 'quote') {      // the tick-box on the quote form ('quote'), or a request sent from a region where it joins automatically ('auto')
     $e = nl_clean_email($c['email'] ?? ''); if ($e === '') return '';
-    return nl_add($e, qs($c['first'] ?? '', 80), 'quote');
+    return nl_add($e, qs($c['first'] ?? '', 80), $src, qs($c['last'] ?? '', 80));
+}
+// Regions where people join only by ticking the box (EU, EEA and the UK with its Crown Dependencies and Gibraltar).
+const NL_ASK_CC = ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE','IS','LI','NO','GB','UK','GG','JE','IM','GI'];
+// A quote request from anywhere else subscribes the traveller automatically (the form says so). The server checks the visitor's
+// country itself; if it cannot tell, nobody is subscribed.
+function nl_auto_quote($c) {
+    $g = geo_lookup(geo_ip(), 5, $st); $cc = strtoupper((string)($g['country_code'] ?? ''));
+    if ($cc === '') { logm('[newsletter] automatic sign-up skipped: country unknown (' . $st . ')'); return ''; }
+    if (in_array($cc, NL_ASK_CC, true)) return '';
+    return nl_from_quote($c, 'auto');
 }
 
 // One call to Mailchimp. Returns ['r' => done | skip | fail | retry | config, 'msg' => text, 'pause' => true when it is better to stop for now]
@@ -59,12 +72,23 @@ function nl_push($r, $cfg) {
     $tags = [];
     if ($cfg['tag'] !== '') { $tags[] = $cfg['tag']; $tags[] = $cfg['tag'] . ' - ' . $r['src']; }
     $body = ['email_address' => $r['e'], 'status_if_new' => $cfg['double'] ? 'pending' : 'subscribed'];
-    if (($r['f'] ?? '') !== '') $body['merge_fields'] = ['FNAME' => $r['f']];
+    $mf = [];
+    if (($r['f'] ?? '') !== '') $mf['FNAME'] = $r['f'];
+    if (($r['l'] ?? '') !== '') $mf['LNAME'] = $r['l'];
+    if ($mf) $body['merge_fields'] = $mf;
     if ($tags) $body['tags'] = $tags;
-    $url = $cfg['base'] . '/3.0/lists/' . rawurlencode($cfg['list']) . '/members/' . nl_hash($r['e']);
-    $res = http_one($url, ['Authorization: Basic ' . base64_encode('flyfirstclass:' . $cfg['key']), 'Content-Type: application/json', 'Accept: application/json'], 12, 'PUT', json_encode($body, JSON_UNESCAPED_UNICODE));
+    // skip_merge_validation: an audience with a required field the site does not collect (a last name, a birthday...) would otherwise refuse every sign-up.
+    $url = $cfg['base'] . '/3.0/lists/' . rawurlencode($cfg['list']) . '/members/' . nl_hash($r['e']) . '?skip_merge_validation=true';
+    $hd = ['Authorization: Basic ' . base64_encode('flyfirstclass:' . $cfg['key']), 'Content-Type: application/json', 'Accept: application/json'];
+    $res = http_one($url, $hd, 12, 'PUT', json_encode($body, JSON_UNESCAPED_UNICODE));
     $st = (int)($res['status'] ?? 0);
     $j = json_decode((string)($res['body'] ?? ''), true);
+    if ($st >= 200 && $st < 300 && !$cfg['double'] && is_array($j) && strtolower((string)($j['status'] ?? '')) === 'pending') {
+        // Left "pending" by an earlier confirmation email that was never clicked. With single opt-in the person has just asked again, so they join now.
+        $r2 = http_one($url, $hd, 12, 'PATCH', json_encode(['status' => 'subscribed'], JSON_UNESCAPED_UNICODE));
+        $j2 = json_decode((string)($r2['body'] ?? ''), true);
+        if ((int)($r2['status'] ?? 0) >= 200 && (int)($r2['status'] ?? 0) < 300 && is_array($j2)) $j = $j2;
+    }
     if ($st >= 200 && $st < 300) {       // success: also note what Mailchimp says about the contact (a status word and where it came from, never the address)
         $ms = is_array($j) ? strtolower((string)($j['status'] ?? '')) : ''; $mx = is_array($j) ? (string)($j['source'] ?? '') : '';
         return ['r' => 'done', 'ms' => preg_match('/^[a-z_]{3,20}$/', $ms) ? $ms : 'other', 'mx' => mb_substr(preg_replace('/[^A-Za-z0-9 ()._-]/', '', $mx), 0, 40)];
@@ -75,7 +99,8 @@ function nl_push($r, $cfg) {
     if ($st === 401 || $st === 403) return ['r' => 'config', 'msg' => 'Mailchimp rejected the API key (' . $st . '). Check MAILCHIMP_API_KEY.', 'pause' => true];
     if ($st === 404) return ['r' => 'config', 'msg' => 'Mailchimp could not find the audience. Check MAILCHIMP_LIST_ID.', 'pause' => true];
     if ($st === 429 || $st >= 500) return ['r' => 'retry', 'msg' => $msg, 'pause' => true];
-    if ($st === 400 && preg_match('/forgotten|compliance|fake|invalid/i', $title . ' ' . $det)) return ['r' => 'skip', 'msg' => $msg];
+    // Only a refusal that will never change wipes the address ("skipped"). Any other refusal keeps it as "gave up", so it is in the CSV export and can be added by hand.
+    if ($st === 400 && preg_match('/forgotten|compliance|fake/i', $title . ' ' . $det)) return ['r' => 'skip', 'msg' => $msg];
     return ['r' => 'fail', 'msg' => $msg];
 }
 function nl_delay($n) { $d = [300, 1800, 7200, 21600, 43200]; return $n >= 1 && $n <= count($d) ? $d[$n - 1] : 86400; }   // seconds to wait after the nth failure: 5 min, 30 min, 2 h, 6 h, 12 h, then daily
@@ -154,10 +179,10 @@ function nl_status() {
 // A CSV (Mailchimp's import format) of the addresses Mailchimp does not have yet: use it if you ever need to add them by hand.
 function nl_export() {
     $q = function ($v) { $v = (string)$v; if ($v !== '' && strpos("=+-@\t\r", $v[0]) !== false) $v = "'" . $v; return '"' . str_replace('"', '""', $v) . '"'; };
-    $cfg = nl_cfg(); $rows = ["Email Address,First Name,Tags,Signed up (UTC),Page"];
+    $cfg = nl_cfg(); $rows = ["Email Address,First Name,Last Name,Tags,Signed up (UTC),Page"];
     foreach (cload(NL_FILE, []) as $r) {
         if (!in_array($r['st'] ?? '', ['queued', 'failed'], true) || empty($r['e'])) continue;
-        $rows[] = implode(',', [$q($r['e']), $q($r['f'] ?? ''), $q($cfg['tag'] !== '' ? $cfg['tag'] . ',' . $cfg['tag'] . ' - ' . $r['src'] : ''), $q(gmdate('Y-m-d H:i', intdiv($r['at'], 1000))), $q($r['src'])]);
+        $rows[] = implode(',', [$q($r['e']), $q($r['f'] ?? ''), $q($r['l'] ?? ''), $q($cfg['tag'] !== '' ? $cfg['tag'] . ',' . $cfg['tag'] . ' - ' . $r['src'] : ''), $q(gmdate('Y-m-d H:i', intdiv($r['at'], 1000))), $q($r['src'])]);
     }
     http_response_code(200); header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="newsletter-waiting.csv"'); header('Cache-Control: no-store');
     echo implode("\r\n", $rows), "\r\n"; exit;

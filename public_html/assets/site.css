@@ -1239,3 +1239,11 @@ header .mp a.mp-ov{font-size:1.25rem;font-weight:500;margin-bottom:30px}
 #bk .bkgo,.qm #bk .bkgo{width:calc(100% - 2 * var(--bkpad));margin:14px var(--bkpad) var(--bkpad);border-radius:10px}
 #bk .bok{padding:0 var(--bkpad) var(--bkpad)}
 @media(max-width:760px){#bk{--bkg:10px;--bkpad:16px}}
+
+/* Newsletter box hidden where a quote request subscribes automatically (the terms line then says so). */
+.ck[hidden]{display:none!important}
+/* Airline pages: the fare fine print, two short paragraphs. */
+.ap-fn{max-width:900px;font-size:.8rem}
+.ap-fn p{margin:0 0 8px}
+.ap-fn p:last-child{margin-bottom:0}
+.ap-fx p+p{margin-top:12px}
