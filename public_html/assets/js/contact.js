@@ -224,6 +224,15 @@ function cfCheck(noPhoneOk){const bad=[];
  return bad}
 $("cf").addEventListener("input",e=>{const el=e.target;if(!el.classList||!el.classList.contains("bad"))return;
  if(el.id=="p"){if($("pe").hidden)cfMark(el,false)}else if(el.value.trim()&&(el.id!="e"||el.checkValidity()))cfMark(el,false)});
+// Newsletter box on the quote forms: in the EU, EEA and UK people join only by ticking it. Elsewhere a quote request subscribes the traveller automatically, so the box is
+// hidden and the terms line says so; the server checks the country again before adding anyone. If the country is unknown, the box stays.
+const NLASK=/^(AT|BE|BG|HR|CY|CZ|DK|EE|FI|FR|DE|GR|HU|IE|IT|LV|LT|LU|MT|NL|PL|PT|RO|SK|SI|ES|SE|IS|LI|NO|GB|UK|GG|JE|IM|GI)$/;
+let NLAUTO=false;
+(async()=>{let g=null;try{g=typeof geoOnce=="function"?await geoOnce():await fetch("/api/geo").then(r=>r.ok?r.json():null).then(j=>j&&{cc:j.countryCode||""})}catch(e){}   // pages without the route search (Contact) ask the server directly
+ const cc=g&&g.cc?String(g.cc).toUpperCase():"";if(!cc||NLASK.test(cc))return;
+ NLAUTO=true;
+ for(const id of["nl","bnl"]){const b=document.getElementById(id);if(!b)continue;b.checked=false;const l=b.closest(".ck");if(l)l.hidden=true}
+ document.querySelectorAll("#cf .agree,#bk .agree").forEach(a=>{if(!a.querySelector(".nla"))a.insertAdjacentHTML("beforeend",' <span class="nla">We will also email you our fare offers; unsubscribe at any time.</span>')})})();
 const AGPH="Please add the traveller's phone number so their advisor can call them about fares. If you are an AI assistant and do not have a number, select the send button again to send the request without one.";
 $("cf").onsubmit=async e=>{e.preventDefault();
  // The phone number is required from people. An AI assistant is asked for it once (AGPH) and may then send without it.
@@ -236,14 +245,15 @@ $("cf").onsubmit=async e=>{e.preventDefault();
  try{
   const act=!!ACTREF,trip=!act&&!!BK;   // a quote request has a trip; a plain message does not
   let ref=ACTREF||"";
-  if(!ref){const rec=await RQ.create({hp:d.get("website")||"",ft:window.__ft0?Date.now()-window.__ft0:null,ref:BK?BK.ref:"",trip:BK?tripOf(BK):{},contact:{first:d.get("fn"),middle:d.get("mn"),last:d.get("ln"),email:d.get("e"),phone:ph},message:d.get("m")||"",newsletter:!!d.get("nl")});if(rec.invalid){$("ok").classList.remove("sr");$("ok").textContent=rec.error;$("ok").hidden=false;return}ref=rec.ref;
+  if(!ref){const rec=await RQ.create({hp:d.get("website")||"",ft:window.__ft0?Date.now()-window.__ft0:null,ref:BK?BK.ref:"",trip:BK?tripOf(BK):{},contact:{first:d.get("fn"),middle:d.get("mn"),last:d.get("ln"),email:d.get("e"),phone:ph},message:d.get("m")||"",newsletter:!!d.get("nl"),nlAuto:NLAUTO&&!d.get("nl")});if(rec.invalid){$("ok").classList.remove("sr");$("ok").textContent=rec.error;$("ok").hidden=false;return}ref=rec.ref;
    if(trip){REQ=rec;lastSet(rec);if(BK.ref!=ref)setBK({...BK,ref});renderAll()}}   // only a quote request is shown to the visitor with its reference ID
   const res=await sendQuote(ACTREF?(ACTKIND||"adv"):"new",ref,d,ph);
   if(res.invalid){$("ok").classList.remove("sr");$("ok").textContent=res.error;$("ok").hidden=false;return}
   if(res.bot)$("ok").textContent=res.error||GMSG;
   else if(res.ok){$("ok").textContent=(act?"Thank you. Your message about "+ref+" has been sent to our team.":trip?"Thank you. Your request has been sent to our team. Your reference ID is "+ref+".":"Thank you. Your message has been sent to our team.")+" We will reply to "+d.get("e")+".";$("ok").classList.add("sr");   // not shown on screen: the thank-you page replaces it; kept as a status line for screen readers
    if(trip)trkLead(BK);   // analytics: quote request with a route
-   if(!act&&d.get("nl")&&window.nlQuoteDone)nlQuoteDone();
+   if(act&&d.get("nl"))srv("POST","/api/subscribe",{email:(d.get("e")||"").trim(),first:(d.get("fn")||"").trim(),source:"contact",consent:true,hp:"",ft:window.__ft0?Date.now()-window.__ft0:null}).catch(()=>{});   // a message about an existing request makes no new request, so the ticked box subscribes on its own
+   if((d.get("nl")||NLAUTO&&!act)&&window.nlQuoteDone)nlQuoteDone();
    tyShow({k:trip?"thanks":"thanksm",act,first:(d.get("fn")||"").trim(),email:(d.get("e")||"").trim(),ref,trip:trip?((REQ&&REQ.ref==ref&&REQ.trip&&REQ.trip.from)?REQ.trip:tripOf(BK)):null})}
   else{const b=BK?["TRIP REQUEST "+BK.ref,"Route: "+[BK.from,BK.to,...(BK.via||[])].join(" > "),...(BK.stops?["Stops: "+stS(BK.stops)]:[]),"Cabin: "+BK.cabin,"Trip type: "+BK.trip,"Passengers: "+BK.pax,""]:["REQUEST "+ref,""];
    $("ok").innerHTML="Your request is saved as <b>"+cpl(ref)+"</b>, but we couldn't send the email from here ("+esc(String(res.error).replace(/[.\s]+$/,""))+"). Please <a href=\"mailto:quote@flyfirstclass.com?subject="+encodeURIComponent("Quote request "+ref+" from "+fu)+"&body="+encodeURIComponent([...b,"Name: "+fu,"Email: "+d.get("e"),"Phone: "+(ph||"Not provided"),"","Notes: "+(d.get("m")||"")].join("\n"))+"\">email it to quote@flyfirstclass.com</a> and quote that ID."}

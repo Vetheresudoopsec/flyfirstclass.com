@@ -208,15 +208,18 @@ function dispatch() {
                 if ($ck) { logm('[request] refused: ' . implode(',', $ck['fields'])); json_out(422, $ck + ['invalid' => true]); }
                 $made = q_create($nb);
                 $nh = !empty($nb['newsletter']) ? nl_from_quote($made['contact']) : '';       // the "subscribe me" tick-box on the quote form
-                if ($nh !== '') json_out_then(200, $made, function () use ($nh) { nl_sync_one($nh); });
+                $na = $nh === '' && empty($nb['newsletter']) && !empty($nb['nlAuto']);         // no tick-box shown: the visitor's region joins automatically (checked here again)
+                if ($nh !== '' || $na) json_out_then(200, $made, function () use ($nh, $na, $made) { if ($na) $nh = nl_auto_quote($made['contact']); if ($nh !== '') nl_sync_one($nh); });
                 json_out(200, $made);
             }
             if ($ref !== '' && in_array($method, ['GET', 'PUT', 'POST'], true)) {      // POST is accepted for changes too (some hosting firewalls refuse PUT)
                 if (!miss_ok($ip)) json_out(429, ['error' => 'Too many attempts. Please try again in a few minutes.']);
                 if (!q_find($ref)) { miss_add($ip); json_out(404, ['error' => 'No request found for that reference ID.']); }
                 if ($method === 'GET') { $r = q_find($ref); json_out(200, qOut($r)); }
-                $r = q_update($ref, body_json());
+                $ub = body_json(); $r = q_update($ref, $ub);
                 if (!$r) { miss_add($ip); json_out(404, ['error' => 'No request found for that reference ID.']); }
+                $nh = !empty($ub['newsletter']) ? nl_from_quote($r['contact'] ?? []) : '';      // the newsletter box ticked while changing a request
+                if ($nh !== '') json_out_then(200, $r, function () use ($nh) { nl_sync_one($nh); });
                 json_out(200, $r);
             }
             json_out(405, ['error' => 'Method not allowed']);

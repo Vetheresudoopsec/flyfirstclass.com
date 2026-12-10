@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-09",
-  "hash": "0b396ec7f4f2"
+  "hash": "dfeb359bfc64"
  },
  "/about/": {
   "date": "2026-11-30",
@@ -24,8 +24,8 @@
   "hash": "8ba381f7fea9"
  },
  "/airlines/cathay-pacific/": {
-  "date": "2026-10-27",
-  "hash": "42b209a933ee"
+  "date": "2026-12-09",
+  "hash": "a52c07ca8dc0"
  },
  "/airlines/emirates/": {
   "date": "2026-10-27",
@@ -40,8 +40,8 @@
   "hash": "c6d4181ca22a"
  },
  "/airlines/japan-airlines/": {
-  "date": "2026-10-27",
-  "hash": "dfb794e1c020"
+  "date": "2026-12-09",
+  "hash": "9b9137f16e99"
  },
  "/airlines/klm/": {
   "date": "2026-10-27",
@@ -60,8 +60,8 @@
   "hash": "c8e10f1ce99a"
  },
  "/airlines/singapore-airlines/": {
-  "date": "2026-10-27",
-  "hash": "e6bb7c2de360"
+  "date": "2026-12-09",
+  "hash": "9b6438371eb3"
  },
  "/airlines/south-african-airways/": {
   "date": "2026-10-27",
@@ -84,8 +84,8 @@
   "hash": "7f5b3867d8bc"
  },
  "/privacy-policy/": {
-  "date": "2026-12-05",
-  "hash": "fe9c7a33d0ea"
+  "date": "2026-12-09",
+  "hash": "13de17d64b4b"
  },
  "/routes/": {
   "date": "2026-11-30",
