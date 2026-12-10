@@ -1247,3 +1247,5 @@ header .mp a.mp-ov{font-size:1.25rem;font-weight:500;margin-bottom:30px}
 .ap-fn p{margin:0 0 8px}
 .ap-fn p:last-child{margin-bottom:0}
 .ap-fx p+p{margin-top:12px}
+.ap-fn .ap-rm{display:inline;margin:0;padding:0;border:0;background:none;color:var(--j);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ap-fn .ap-rm:hover{color:#004a49}
